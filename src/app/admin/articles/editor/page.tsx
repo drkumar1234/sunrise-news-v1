@@ -14,6 +14,8 @@ import { adminRequest } from '@/lib/admin-client';
 import { formatInline } from '@/lib/content-safety';
 import { slugifyHeadline } from '@/lib/article-slug';
 
+import { DEFAULT_HEADLINE_STYLE, headlineCSS, type HeadlineStyle } from '@/lib/headline-style';
+import { HeadlineStyleControls } from '@/components/admin/HeadlineStyleControls';
 import { Suspense } from 'react';
 
 function ArticleEditorContent() {
@@ -52,6 +54,7 @@ function ArticleEditorContent() {
   // Form State
   const [headline, setHeadline] = useState('');
   const [headlineTe, setHeadlineTe] = useState('');
+  const [headlineTeStyle, setHeadlineTeStyle] = useState<HeadlineStyle>(DEFAULT_HEADLINE_STYLE);
   const [slug, setSlug] = useState('');
   const [manualSlug, setManualSlug] = useState(false);
   const [summary, setSummary] = useState('');
@@ -138,6 +141,7 @@ function ArticleEditorContent() {
             const a = data.article;
             setHeadline(a.headline || '');
             setHeadlineTe(a.headlineTe || '');
+            setHeadlineTeStyle(a.headlineTeStyle || DEFAULT_HEADLINE_STYLE);
             setSlug(a.slug || '');
             setManualSlug(true);
             setSummary(a.summary || '');
@@ -377,6 +381,7 @@ function ArticleEditorContent() {
     const payload = {
       headline: finalHeadline,
       headlineTe: finalHeadlineTe,
+      headlineTeStyle,
       slug: finalSlug,
       autoSlug: !manualSlug,
       summary: finalSummary,
@@ -475,6 +480,7 @@ function ArticleEditorContent() {
     setSummary(data.article.summary);
     setBody(data.article.body);
     setHeadlineTe(data.article.headlineTe || '');
+    setHeadlineTeStyle(data.article.headlineTeStyle || DEFAULT_HEADLINE_STYLE);
     setSummaryTe(data.article.summaryTe || '');
     setBodyTe(data.article.bodyTe || '');
     setRevisions(data.revisions || []);
@@ -671,11 +677,15 @@ function ArticleEditorContent() {
               </label>
               <input
                 type="text"
+                lang="te"
+                aria-label="Telugu headline"
+                style={{ ...headlineCSS(headlineTeStyle), fontSize: Math.min(headlineTeStyle.fontSize, 32) }}
                 value={headlineTe}
                 onChange={(e) => handleHeadlineTeChange(e.target.value)}
                 placeholder="ప్రామాణిక పత్రికా భాషలో తెలుగు శీర్షిక..."
                 className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-base font-bold text-slate-900 font-telugu bg-white"
               />
+              <HeadlineStyleControls value={headlineTeStyle} onChange={setHeadlineTeStyle} headline={headlineTe} />
             </div>
 
             {/* Permanent Slug Field */}

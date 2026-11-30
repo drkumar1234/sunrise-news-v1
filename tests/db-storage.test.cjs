@@ -80,8 +80,11 @@ test('competing writers cannot reserve the same article slug', async () => {
 });
 
 test('revision restore recovers English and Telugu content atomically', async () => {
-  const original = await db.createArticle(article('bilingual-revision'), editor);
+  const headlineTeStyle = { fontFamily: 'Ramabhadra', fontSize: 56, color: '#990000', bold: true, italic: false };
+  const original = await db.createArticle({ ...article('bilingual-revision'), headlineTeStyle }, editor);
+  assert.deepEqual((await db.getArticleById(original.id)).headlineTeStyle, headlineTeStyle);
   await db.updateArticle(original.id, {
+    headlineTeStyle: { ...headlineTeStyle, fontSize: 32, color: '#123456' },
     headline: 'Updated English', headlineTe: 'మార్చిన శీర్షిక', summary: 'Changed summary',
     summaryTe: 'మార్చిన సారాంశం', body: '<p>Changed body</p>', bodyTe: '<p>మార్చిన వార్త</p>',
   }, editor);
@@ -90,6 +93,7 @@ test('revision restore recovers English and Telugu content atomically', async ()
   for (const field of ['headline', 'headlineTe', 'summary', 'summaryTe', 'body', 'bodyTe']) {
     assert.equal(restored[field], original[field]);
   }
+  assert.deepEqual(restored.headlineTeStyle, headlineTeStyle);
   assert.equal((await db.getArticleRevisions(original.id)).length, 2);
   assert.equal((await db.getArticleById(original.id)).bodyTe, original.bodyTe);
 });

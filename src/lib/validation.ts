@@ -1,3 +1,4 @@
+import { validHeadlineStyle } from './headline-style';
 import { ApiError } from './auth';
 import type { Article, Category, Tag, AdPlacement, EditorialSettings } from '@/types';
 import { slugifyHeadline } from './article-slug';
@@ -69,12 +70,16 @@ export function articleInput(input: ObjectValue, partial = false): Partial<Artic
   const textFields: Record<string, number> = { headline: 500, headlineTe: 500, summary: 4000, summaryTe: 4000, body: 200000, bodyTe: 200000, categoryId: 120, subcategoryId: 120, authorId: 120, location: 200, locationTe: 200, imageCaption: 1000, imageCredit: 300, internalNotes: 20000, seoTitle: 500, seoDescription: 1000 };
   const boolFields = ['isBreaking', 'isLeadStory', 'isEditorPick', 'isTrending'];
   const urlFields = ['featuredImage', 'mediaUrl', 'canonicalUrl'];
-  const otherFields = ['slug', 'autoSlug', 'tags', 'language', 'status', 'format', 'factCheck', 'galleryImages', 'attachedDocument'];
+  const otherFields = ['slug', 'autoSlug', 'tags', 'language', 'status', 'format', 'factCheck', 'galleryImages', 'attachedDocument', 'headlineTeStyle'];
   onlyKeys(input, [...Object.keys(textFields), ...boolFields, ...urlFields, ...otherFields, 'changeNote']);
   const output: ObjectValue = {};
   for (const [key, max] of Object.entries(textFields)) if (key in input) output[key] = string(input[key], key, max, ['headline', 'categoryId', 'authorId', 'body'].includes(key));
   for (const key of boolFields) if (key in input) output[key] = boolean(input[key], key);
   for (const key of urlFields) if (key in input) output[key] = safeUrl(input[key], key);
+  if ('headlineTeStyle' in input) {
+    if (!validHeadlineStyle(input.headlineTeStyle)) throw new ApiError(400, 'Invalid Telugu headline style.');
+    output.headlineTeStyle = input.headlineTeStyle;
+  }
   if ('slug' in input) output.slug = slug(input.slug);
   if ('autoSlug' in input) output.autoSlug = boolean(input.autoSlug, 'automatic URL');
   if ('tags' in input) output.tags = Array.from(new Set(strings(input.tags, 'tags').map(tag => slug(slugifyHeadline(tag), 'tag'))));

@@ -1,5 +1,6 @@
 'use client';
 
+import { headlineCSS, headlineHighlightCSS } from '@/lib/headline-style';
 import React, { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { safeUrl } from '@/lib/content-safety';
@@ -142,7 +143,7 @@ export const NewsClipperModal: React.FC<NewsClipperModalProps> = ({
             <div ref={newsRef} data-testid="clip-news-item" className="bg-[#FAF8F3] text-neutral-900 p-5 md:p-8">
               {preset !== 'photo' && <>
                 <div className="flex justify-between gap-3 text-xs border-b border-neutral-400 pb-2 mb-4"><span>{location}</span><span>{categoryName}</span></div>
-                <h2 className="text-2xl md:text-3xl font-black leading-tight mb-3">{headline}</h2>
+                <h2 style={isTelugu ? headlineCSS(article?.headlineTeStyle) : undefined} className="text-2xl md:text-3xl font-black leading-tight mb-3"><span style={isTelugu ? headlineHighlightCSS(article?.headlineTeStyle) : undefined}>{headline}</span></h2>
                 <p className="text-xs text-neutral-600 mb-4">By <strong>{authorName}</strong></p>
               </>}
               {featuredImage && preset !== 'headline' && <div className="my-3">

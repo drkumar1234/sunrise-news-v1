@@ -1,3 +1,4 @@
+import type { HeadlineStyle } from '@/lib/headline-style';
 export type Language = 'en' | 'te';
 
 export type ArticleStatus = 'draft' | 'review' | 'approved' | 'published' | 'archived';
@@ -73,6 +74,7 @@ export interface ArticleRevision {
   summary: string;
   body: string;
   headlineTe?: string;
+  headlineTeStyle?: HeadlineStyle;
   summaryTe?: string;
   bodyTe?: string;
   editorId: string;
@@ -86,6 +88,7 @@ export interface Article {
   slug: string;
   headline: string;
   headlineTe?: string;
+  headlineTeStyle?: HeadlineStyle;
   summary: string;
   summaryTe?: string;
   body: string; // Markdown or rich formatted text
