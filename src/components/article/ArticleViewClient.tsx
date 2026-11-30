@@ -1,5 +1,6 @@
 'use client';
 
+import { headlineCSS } from '@/lib/headline-style';
 import React, { useState } from 'react';
 import Link from 'next/link';
 import {
@@ -139,7 +140,7 @@ export function ArticleViewClient({
         </div>
 
         {/* Main Headline */}
-        <h1 className="text-3xl md:text-5xl font-black text-slate-950 leading-tight tracking-tight mb-4">
+        <h1 style={isTelugu ? headlineCSS(article.headlineTeStyle) : undefined} className="text-3xl md:text-5xl font-black text-slate-950 leading-tight tracking-tight mb-4">
           {headline}
         </h1>
 
