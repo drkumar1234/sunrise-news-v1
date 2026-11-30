@@ -18,3 +18,18 @@ test('legacy stories retain existing typography and invalid styles cannot inject
     assert.equal(headlineCSS({ ...DEFAULT_HEADLINE_STYLE, ...patch }), undefined);
   }
 });
+
+test('new effects and highlight settings validate safely while older saved styles remain valid', () => {
+  const { headlineHighlightCSS } = require('../src/lib/headline-style.ts');
+  const style = { ...DEFAULT_HEADLINE_STYLE, underline: true, strike: true, highlightColor: '#ffff00', effect: 'shadow', letterSpacing: 1 };
+  assert.ok(validHeadlineStyle(style));
+  assert.equal(headlineCSS(style).textDecorationLine, 'underline line-through');
+  assert.equal(headlineCSS(style).letterSpacing, '1px');
+  assert.ok(headlineCSS(style).textShadow);
+  assert.equal(headlineHighlightCSS(style).backgroundColor, '#ffff00');
+  assert.equal(headlineHighlightCSS({ ...style, highlightColor: 'transparent' }), undefined);
+  assert.ok(headlineCSS({ ...style, effect: 'outline' }).WebkitTextStroke);
+  assert.ok(headlineCSS({ ...style, effect: 'glow' }).textShadow);
+  for (const patch of [{ underline: 'true' }, { strike: 1 }, { highlightColor: 'url(evil)' }, { effect: 'invalid' }, { letterSpacing: NaN }, { letterSpacing: 6 }]) assert.equal(validHeadlineStyle({ ...style, ...patch }), false);
+  assert.ok(validHeadlineStyle({ ...DEFAULT_HEADLINE_STYLE }));
+});
