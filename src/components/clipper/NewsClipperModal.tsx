@@ -151,7 +151,7 @@ export const NewsClipperModal: React.FC<NewsClipperModalProps> = ({
                 {imageCaption && <p className="text-xs text-neutral-600 mt-2">{imageCaption}</p>}
               </div>}
               {preset !== 'photo' && <>
-                <p className="font-bold text-base leading-relaxed mb-4">{summary}</p>
+                {(preset !== 'story' || summary.trim() !== body.trim()) && <p className="font-bold text-base leading-relaxed whitespace-pre-wrap mb-4">{summary}</p>}
                 {preset === 'story' && <div className="md:columns-2 gap-6 text-sm leading-relaxed whitespace-pre-wrap break-words">{body.replace(/#{1,6}\s+/g, '').replace(/\*\*/g, '')}</div>}
               </>}
             </div>

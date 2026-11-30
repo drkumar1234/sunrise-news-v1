@@ -145,7 +145,7 @@ export function ArticleViewClient({
         </h1>
 
         {/* Summary / Subheadline */}
-        {summary && (
+        {summary && summary.trim() !== (isTelugu && article.bodyTe ? article.bodyTe : article.body).trim() && (
           <p className="text-lg md:text-xl text-slate-600 leading-relaxed font-serif mb-6">
             {summary}
           </p>
