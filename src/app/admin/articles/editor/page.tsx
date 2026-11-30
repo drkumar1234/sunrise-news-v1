@@ -68,7 +68,7 @@ function ArticleEditorContent() {
   const [authorId, setAuthorId] = useState('');
   const [location, setLocation] = useState('Amaravati');
   const [locationTe, setLocationTe] = useState('అమరావతి');
-  const [language, setLanguage] = useState<Language>('en');
+  const [language, setLanguage] = useState<Language>('te');
   const [status, setStatus] = useState<ArticleStatus>('draft');
   const [featuredImage, setFeaturedImage] = useState('https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=1200&auto=format&fit=crop&q=80');
   const [imageCaption, setImageCaption] = useState('');
@@ -346,8 +346,8 @@ function ArticleEditorContent() {
   const handleSubmit = async (e?: React.FormEvent, forceStatus?: ArticleStatus) => {
     if (e) e.preventDefault();
     if (!catalogReady || !articleReady || saveInFlight.current) return;
-    if (!(headline.trim() || headlineTe.trim()) || !(body.trim() || bodyTe.trim())) {
-      setErrorMessage('Add a headline and story text before saving.');
+    if (!(headline.trim() || headlineTe.trim()) || !(summaryTe.trim() || body.trim() || bodyTe.trim())) {
+      setErrorMessage('Add a Telugu headline and Telugu summary before saving.');
       return;
     }
     if (!authors.some(author => author.id === authorId)) {
@@ -362,12 +362,12 @@ function ArticleEditorContent() {
 
     const cleanHeadline = headline.replace(/[\u200B-\u200D\uFEFF]/g, '').trim();
     const cleanHeadlineTe = headlineTe.replace(/[\u200B-\u200D\uFEFF]/g, '').trim();
-    const finalHeadline = cleanHeadline || cleanHeadlineTe || 'Breaking News Story';
+    const finalHeadline = cleanHeadlineTe || cleanHeadline || 'Breaking News Story';
     const finalHeadlineTe = cleanHeadlineTe || cleanHeadline || 'తాజా వార్త';
 
     const cleanSummary = summary.replace(/[\u200B-\u200D\uFEFF]/g, '').trim();
     const cleanSummaryTe = summaryTe.replace(/[\u200B-\u200D\uFEFF]/g, '').trim();
-    const finalSummary = cleanSummary || cleanSummaryTe || finalHeadline;
+    const finalSummary = cleanSummaryTe || cleanSummary || finalHeadline;
     const finalSummaryTe = cleanSummaryTe || cleanSummary || finalHeadlineTe;
 
     const cleanBody = body.replace(/[\u200B-\u200D\uFEFF]/g, '').trim();
@@ -658,18 +658,7 @@ function ArticleEditorContent() {
 
           {/* 2. HEADLINES (Bilingual) */}
           <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                English Headline: <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                value={headline}
-                onChange={(e) => handleHeadlineChange(e.target.value)}
-                placeholder="Clear, authoritative headline in English..."
-                className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-base font-bold text-slate-900 bg-white"
-              />
-            </div>
+
 
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
@@ -723,25 +712,16 @@ function ArticleEditorContent() {
 
           {/* 3. SUMMARIES / LEAD PARAGRAPHS */}
           <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                English Summary / Standfirst: <span className="text-red-500">*</span>
-              </label>
-              <textarea
-                rows={3}
-                value={summary}
-                onChange={(e) => setSummary(e.target.value)}
-                placeholder="1-2 sentences summarizing the essential news angle..."
-                className="w-full p-3 border border-slate-300 rounded-lg text-sm bg-white"
-              />
-            </div>
+
 
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
                 Telugu Summary (తెలుగు సారాంశం):
               </label>
               <textarea
-                rows={3}
+                rows={8}
+                lang="te"
+                aria-label="Telugu Summary (తెలుగు సారాంశం)"
                 value={summaryTe}
                 onChange={(e) => setSummaryTe(e.target.value)}
                 placeholder="కథనం ప్రధాన సారాంశం తెలుగులో..."
@@ -751,7 +731,8 @@ function ArticleEditorContent() {
           </div>
 
           {/* 4. ARTICLE BODY (Visual Toolbar + Rich Text) */}
-          <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4">
+          <details className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4">
+            <summary className="cursor-pointer font-bold text-sm text-slate-700">Additional article body (optional)</summary>
             <div className="flex items-center justify-between border-b pb-2">
               <label className="block text-xs font-bold text-slate-700 uppercase">
                 Article Body (Rich Formatting): <span className="text-red-500">*</span>
@@ -832,7 +813,6 @@ function ArticleEditorContent() {
                   <span className="text-[11px] font-bold text-slate-600 block mb-1">English Body:</span>
                   <textarea
                     rows={12}
-                    required
                     value={body}
                     onChange={(e) => setBody(e.target.value)}
                     placeholder="Write or paste your comprehensive news article content..."
@@ -852,7 +832,7 @@ function ArticleEditorContent() {
                 </div>
               </div>
             )}
-          </div>
+          </details>
 
           {/* 5. FACT-CHECK SECTION (Optional) */}
           <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4">
