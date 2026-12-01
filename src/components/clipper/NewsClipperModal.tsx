@@ -5,6 +5,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { StoryBodyText } from '@/components/article/StoryBodyText';
 import { storyTextStyle } from '@/lib/story-typography';
+import { clipPixelRatio } from '@/lib/clip-quality';
 import { safeUrl } from '@/lib/content-safety';
 import { cropPixels, FULL_CROP, type CropRect } from '@/lib/clip-crop';
 import { getSiteUrl } from '@/lib/site-url';
@@ -45,7 +46,8 @@ export const NewsClipperModal: React.FC<NewsClipperModalProps> = ({
   const location = propLocation || (isTelugu && article?.locationTe ? article.locationTe : article?.location) || 'Amaravati';
   const publicationDate = new Date(publishedAt || article?.publishedAt || Date.now());
   const dateStr = (Number.isNaN(publicationDate.getTime()) ? new Date() : publicationDate).toLocaleDateString(isTelugu ? 'te-IN' : 'en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' });
-  const [preset, setPreset] = useState<'published' | 'story' | 'headline' | 'photo'>(article ? 'published' : 'story');
+  const [preset, setPreset] = useState<'published' | 'story' | 'headline' | 'photo'>('story');
+  const [publishedAvailable, setPublishedAvailable] = useState(false);
   const [publishedSnapshot, setPublishedSnapshot] = useState('');
   const [snapshotError, setSnapshotError] = useState('');
   const [crop, setCrop] = useState<CropRect>({ ...FULL_CROP });
@@ -61,7 +63,9 @@ export const NewsClipperModal: React.FC<NewsClipperModalProps> = ({
 
   useEffect(() => {
     if (isOpen) {
-      setCrop({ ...FULL_CROP }); setPreset(article ? 'published' : 'story'); setDrawing(false); setScrolling(false); setClipImage(''); setError(''); setCreating(false); busy.current = false;
+      const available = !!article && !!document.querySelector('[data-published-article="' + CSS.escape(article.id) + '"]');
+      setPublishedAvailable(available);
+      setCrop({ ...FULL_CROP }); setPreset(available ? 'published' : 'story'); setDrawing(false); setScrolling(false); setClipImage(''); setError(''); setCreating(false); busy.current = false;
     }
     return () => { generation.current++; };
   }, [isOpen, headline]);
@@ -87,7 +91,7 @@ export const NewsClipperModal: React.FC<NewsClipperModalProps> = ({
     (async () => {
       try {
         const source = document.querySelector<HTMLElement>('[data-published-article="' + CSS.escape(article.id) + '"]');
-        if (!source) throw new Error('Published article is unavailable.');
+        if (!source) return;
         await document.fonts.ready;
         await Promise.all(Array.from(source.querySelectorAll('img')).map(img => img.decode().catch(() => undefined)));
         clone = source.cloneNode(true) as HTMLElement;
@@ -97,7 +101,8 @@ export const NewsClipperModal: React.FC<NewsClipperModalProps> = ({
         document.body.appendChild(clone);
         const { toPng, getFontEmbedCSS } = await import('html-to-image');
         const fontEmbedCSS = await getFontEmbedCSS(clone);
-        const pixelRatio = Math.min(2, Math.sqrt(12000000 / (clone.offsetWidth * clone.offsetHeight)));
+        await document.fonts.ready;
+        const pixelRatio = clipPixelRatio(clone.offsetWidth, clone.offsetHeight);
         const png = await toPng(clone, {pixelRatio,fontEmbedCSS,backgroundColor:'#ffffff',includeQueryParams:true,style:{position:'static',left:'auto',top:'auto'}});
         if (active) setPublishedSnapshot(png);
       } catch { if (active) setSnapshotError('Could not capture the published layout. Retry after images load, or select Story Card.'); }
@@ -121,9 +126,10 @@ export const NewsClipperModal: React.FC<NewsClipperModalProps> = ({
     try {
       await document.fonts.ready;
       const { toCanvas, getFontEmbedCSS } = await import('html-to-image');
+      await Promise.all(Array.from(newsRef.current.querySelectorAll('img')).map(img => img.decode().catch(() => undefined)));
       const fontEmbedCSS = await getFontEmbedCSS(newsRef.current);
       // Keep memory bounded for long stories; use actual canvas pixels when cropping.
-      const pixelRatio = Math.min(2, Math.sqrt(12000000 / (newsRef.current.offsetWidth * newsRef.current.offsetHeight)));
+      const pixelRatio = clipPixelRatio(newsRef.current.offsetWidth, newsRef.current.offsetHeight);
       const options = { pixelRatio, fontEmbedCSS, backgroundColor: '#FAF8F3', includeQueryParams: true };
       let paper: HTMLCanvasElement;
       if (preset === 'published') {
@@ -158,7 +164,7 @@ export const NewsClipperModal: React.FC<NewsClipperModalProps> = ({
       <div className="bg-neutral-950 text-white px-4 py-3 border-b border-neutral-800 flex flex-wrap items-center gap-3 shrink-0">
         <div className="flex items-center gap-2 font-bold mr-auto"><DashedClipIcon className="w-5 h-5 text-brand-orange" />{isTelugu ? 'వార్తా క్లిప్పింగ్ టూల్' : 'News Clip Studio'}</div>
         <div className="flex flex-wrap gap-1 bg-neutral-900 p-1 rounded-lg">
-          {([...(article ? ['published'] : []), 'story', 'headline', ...(featuredImage ? ['photo'] : [])] as (typeof preset)[]).map(value => <button key={value} type="button" disabled={creating} onClick={() => choosePreset(value)} aria-pressed={preset === value} className={`px-3 py-1.5 rounded text-xs font-bold ${preset === value ? 'bg-[#990000] text-white' : 'text-neutral-300 hover:bg-neutral-800'}`}>{value === 'published' ? 'As published' : value === 'story' ? (isTelugu ? 'పూర్తి కథనం' : 'Story Card') : value === 'headline' ? (isTelugu ? 'హెడ్‌లైన్ & సారాంశం' : 'Headline Card') : (isTelugu ? 'ఫోటో క్లిప్' : 'Photo Clip')}</button>)}
+          {([...(publishedAvailable ? ['published'] : []), 'story', 'headline', ...(featuredImage ? ['photo'] : [])] as (typeof preset)[]).map(value => <button key={value} type="button" disabled={creating} onClick={() => choosePreset(value)} aria-pressed={preset === value} className={`px-3 py-1.5 rounded text-xs font-bold ${preset === value ? 'bg-[#990000] text-white' : 'text-neutral-300 hover:bg-neutral-800'}`}>{value === 'published' ? 'As published' : value === 'story' ? (isTelugu ? 'పూర్తి కథనం' : 'Story Card') : value === 'headline' ? (isTelugu ? 'హెడ్‌లైన్ & సారాంశం' : 'Headline Card') : (isTelugu ? 'ఫోటో క్లిప్' : 'Photo Clip')}</button>)}
         </div>
         <button type="button" onClick={onClose} aria-label="Close clip studio" className="p-2 rounded hover:bg-neutral-800"><X className="w-5 h-5" /></button>
       </div>

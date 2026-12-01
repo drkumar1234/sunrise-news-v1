@@ -41,6 +41,8 @@ export const ReaderTools: React.FC<ReaderToolsProps> = ({
   publishedAt,
 }) => {
   const [copied, setCopied] = useState(false);
+  const [printing, setPrinting] = useState(false);
+  const [printError, setPrintError] = useState('');
   const [scrollProgress, setScrollProgress] = useState(0);
   const [activeSize, setActiveSize] = useState<'sm' | 'base' | 'lg' | 'xl'>('base');
   const [clipperOpen, setClipperOpen] = useState(false);
@@ -68,10 +70,17 @@ export const ReaderTools: React.FC<ReaderToolsProps> = ({
     }
   };
 
-  const handlePrint = () => {
-    if (typeof window !== 'undefined') {
+  const handlePrint = async () => {
+    if (printing) return;
+    setPrinting(true); setPrintError('');
+    try {
+      await document.fonts.ready;
+      const article = document.querySelector('[data-published-article]');
+      await Promise.all(Array.from(article?.querySelectorAll('img') || []).map(image => image.decode().catch(() => undefined)));
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
       window.print();
-    }
+    } catch { setPrintError(isTelugu ? 'PDF/ప్రింట్ ప్రారంభం కాలేదు. మళ్ళీ ప్రయత్నించండి.' : 'Could not prepare printing. Please try again.'); }
+    finally { setPrinting(false); }
   };
 
   const setSize = (size: 'sm' | 'base' | 'lg' | 'xl') => {
@@ -213,9 +222,10 @@ export const ReaderTools: React.FC<ReaderToolsProps> = ({
           <button
             type="button"
             onClick={handlePrint}
+            disabled={printing}
             className="p-1.5 rounded text-slate-600 hover:text-brand-navy hover:bg-slate-200 border border-slate-300 bg-white transition-colors"
-            title={isTelugu ? 'ముద్రించండి' : 'Print article'}
-            aria-label="Print article"
+            title={isTelugu ? 'ముద్రించండి' : 'Print / Save as PDF'}
+            aria-label="Print / Save as PDF"
           >
             <Printer className="w-4 h-4" />
           </button>
@@ -233,6 +243,7 @@ export const ReaderTools: React.FC<ReaderToolsProps> = ({
         </div>
       </div>
 
+      {printError && <p role="alert" className="no-print text-sm text-red-700">{printError}</p>}
       {/* Interactive News Clipper Modal */}
       <NewsClipperModal
         article={article}

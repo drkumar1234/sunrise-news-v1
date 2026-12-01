@@ -12,12 +12,26 @@ interface NewsClipResultModalProps {
 
 export const NewsClipResultModal: React.FC<NewsClipResultModalProps> = ({ isOpen, onClose, onRecrop, clipData, imageDataUrl }) => {
   const [copied, setCopied] = useState(false);
+  const [pdfBusy, setPdfBusy] = useState(false);
   const [error, setError] = useState('');
   const isTelugu = clipData.lang === 'te';
   useEffect(() => { setCopied(false); setError(''); }, [imageDataUrl]);
   if (!isOpen) return null;
   const imageBlob = async () => (await fetch(imageDataUrl)).blob();
   const filename = `SunriseNews_Clip_${clipData.headline.replace(/[^a-zA-Z0-9\u0C00-\u0C7F]+/g, '-').slice(0, 45) || 'story'}.png`;
+  const downloadPdf = async () => {
+    if (pdfBusy) return;
+    setPdfBusy(true); setError('');
+    try {
+      const { createClipPdf } = await import('@/lib/clip-pdf');
+      const bytes = await createClipPdf(imageDataUrl, clipData.headline);
+      const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: 'application/pdf' }));
+      const link = document.createElement('a'); link.href = url; link.download = filename.replace(/\.png$/, '.pdf');
+      document.body.appendChild(link); link.click(); link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch { setError(isTelugu ? 'PDF తయారు కాలేదు. చిన్న క్రాప్‌తో మళ్ళీ ప్రయత్నించండి.' : 'Could not create the PDF. Try a smaller crop.'); }
+    finally { setPdfBusy(false); }
+  };
   const whatsApp = () => {
     const text = encodeURIComponent(`📰 ${clipData.headline}\n\n${clipData.summary}\n\n${clipData.url || getSiteUrl()}`);
     window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank', 'noopener,noreferrer');
@@ -53,8 +67,10 @@ export const NewsClipResultModal: React.FC<NewsClipResultModalProps> = ({ isOpen
       </div>
       <div className="p-4 shrink-0 border-t border-slate-200">
         {error && <p role="alert" className="text-red-700 text-sm mb-3">{error}</p>}
+        <p className="text-xs text-slate-600 text-center mb-3">{isTelugu ? 'PDF పేజీ మీరు ఎంచుకున్న క్లిప్ పరిమాణానికి సరిపోతుంది.' : 'PDF page fits your complete crop and preserves its proportions.'}</p>
         <div className="flex flex-wrap justify-center gap-3">
           <a href={imageDataUrl} download={filename} className="px-4 py-2.5 bg-[#990000] text-white rounded-lg font-bold flex items-center gap-2"><Download className="w-4 h-4" />{isTelugu ? 'క్లిప్ డౌన్‌లోడ్ (PNG)' : 'Download Clip (PNG)'}</a>
+          <button type="button" onClick={downloadPdf} disabled={pdfBusy} className="px-4 py-2.5 bg-brand-navy text-white rounded-lg font-bold flex items-center gap-2 disabled:opacity-60"><Download className="w-4 h-4" />{pdfBusy ? (isTelugu ? 'PDF తయారు అవుతోంది…' : 'Preparing PDF…') : (isTelugu ? 'క్లిప్ డౌన్‌లోడ్ (PDF)' : 'Download Clip (PDF)')}</button>
           <button type="button" onClick={copyImage} className="px-4 py-2.5 bg-slate-100 rounded-lg font-semibold flex items-center gap-2">{copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}{copied ? (isTelugu ? 'కాపీ అయింది!' : 'Copied!') : (isTelugu ? 'ఇమేజ్ కాపీ' : 'Copy Image')}</button>
           <button type="button" onClick={shareImage} className="px-4 py-2.5 bg-slate-100 rounded-lg font-semibold flex items-center gap-2"><Share2 className="w-4 h-4" />{isTelugu ? 'క్లిప్ షేర్' : 'Share Image'}</button>
           <button type="button" onClick={whatsApp} className="px-4 py-2.5 bg-emerald-700 text-white rounded-lg font-semibold flex items-center gap-2"><MessageCircle className="w-4 h-4" />{isTelugu ? 'వాట్సాప్ లింక్' : 'WhatsApp Link'}</button>

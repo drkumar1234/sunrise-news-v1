@@ -37,15 +37,24 @@ body {
   transition: width 0.1s ease-out;
 }
 
-/* Print styles */
+/* Print styles: keep the article header and author styles; hide site chrome only. */
 @media print {
-  header, footer, .no-print, .ad-banner, .breaking-ticker, .reader-tools, #reading-progress {
+  @page { size: A4 portrait; margin: 10mm; }
+  html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body > header, body > footer, body > div > header, body > div > footer, .no-print, .ad-banner, .breaking-ticker, .reader-tools, #reading-progress, [data-published-article] aside, [data-published-article] nav, [aria-label="Reader Comments"] {
     display: none !important;
   }
   body {
     color: #000 !important;
     background: #fff !important;
   }
+  main { width: 100% !important; max-width: none !important; padding: 0 !important; }
+  [data-published-article] > header { display: block !important; max-width: none !important; }
+  [data-published-article] > .grid { display: block !important; }
+  [data-published-article] .article-body { max-width: none !important; }
+  [data-published-article] h1, [data-published-article] h2, [data-published-article] h3 { break-after: avoid; }
+  [data-published-article] p { orphans: 3; widows: 3; }
+  [data-published-article] figure { break-inside: avoid; }
   article {
     width: 100% !important;
     max-width: 100% !important;
