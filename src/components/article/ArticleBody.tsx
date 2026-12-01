@@ -1,9 +1,10 @@
 'use client';
 
 import React from 'react';
-import { Quote, Info, FileText, Download } from 'lucide-react';
+import { StoryBodyText } from './StoryBodyText';
+import { Info, FileText, Download } from 'lucide-react';
 import { Article, Language } from '@/types';
-import { formatInline, safeUrl, safeEmbedUrl } from '@/lib/content-safety';
+import { safeUrl, safeEmbedUrl } from '@/lib/content-safety';
 
 interface ArticleBodyProps {
   article: Article;
@@ -20,116 +21,6 @@ export const ArticleBody: React.FC<ArticleBodyProps> = ({
   const bodyText = isTelugu && article.bodyTe ? article.bodyTe : article.body;
   const mediaUrl = safeEmbedUrl(article.mediaUrl);
   const documentUrl = safeUrl(article.attachedDocument?.url, '');
-
-  // Font size classes
-  const fontSizes = {
-    sm: 'text-sm md:text-base leading-relaxed',
-    base: 'text-base md:text-lg leading-relaxed',
-    lg: 'text-lg md:text-xl leading-loose',
-    xl: 'text-xl md:text-2xl leading-loose',
-  }[fontSize];
-
-  // Render markdown-like sections (##, ###, bullets)
-  const renderFormattedParagraphs = (content: string) => {
-    const lines = content.split('\n');
-    const elements: React.ReactNode[] = [];
-    let currentBulletList: string[] = [];
-
-    const flushBulletList = (key: number) => {
-      if (currentBulletList.length > 0) {
-        elements.push(
-          <ul key={`ul-${key}`} className="my-4 space-y-2 list-disc list-inside text-slate-800">
-            {currentBulletList.map((item, i) => (
-              <li key={i} className="pl-1">
-                <span dangerouslySetInnerHTML={{ __html: formatInline(item) }} />
-              </li>
-            ))}
-          </ul>
-        );
-        currentBulletList = [];
-      }
-    };
-
-    lines.forEach((line, index) => {
-      const trimmed = line.trim();
-
-      if (!trimmed) {
-        flushBulletList(index);
-        return;
-      }
-
-      // H2 Header
-      if (trimmed.startsWith('## ')) {
-        flushBulletList(index);
-        elements.push(
-          <h2
-            key={`h2-${index}`}
-            className="text-2xl md:text-3xl font-bold text-slate-900 mt-8 mb-4 pt-4 border-t border-slate-100"
-          >
-            {trimmed.replace('## ', '')}
-          </h2>
-        );
-      }
-      // H3 Header
-      else if (trimmed.startsWith('### ')) {
-        flushBulletList(index);
-        elements.push(
-          <h3 key={`h3-${index}`} className="text-xl md:text-2xl font-bold text-slate-900 mt-6 mb-3">
-            {trimmed.replace('### ', '')}
-          </h3>
-        );
-      }
-      // Bullet Item
-      else if (trimmed.startsWith('* ') || trimmed.startsWith('- ')) {
-        currentBulletList.push(trimmed.slice(2));
-      }
-      // Numbered item
-      else if (/^\d+\.\s/.test(trimmed)) {
-        flushBulletList(index);
-        const itemText = trimmed.replace(/^\d+\.\s/, '');
-        elements.push(
-          <div key={`num-${index}`} className="my-2 flex items-start gap-3">
-            <span className="flex-shrink-0 w-6 h-6 rounded-full bg-brand-navy text-white text-xs font-bold flex items-center justify-center mt-1">
-              {trimmed.match(/^\d+/)?.[0]}
-            </span>
-            <p
-              className="text-slate-800 flex-1"
-              dangerouslySetInnerHTML={{ __html: formatInline(itemText) }}
-            />
-          </div>
-        );
-      }
-      // Blockquote
-      else if (trimmed.startsWith('> ') || trimmed.startsWith('"')) {
-        flushBulletList(index);
-        elements.push(
-          <blockquote
-            key={`quote-${index}`}
-            className="my-6 pl-4 border-l-4 border-brand-orange italic bg-amber-50/40 p-4 rounded-r-lg text-slate-800 font-serif"
-          >
-            <Quote className="w-5 h-5 text-brand-orange mb-1" />
-            <p className="text-lg md:text-xl font-medium">
-              {trimmed.replace(/^>\s*/, '').replace(/^"|"$/g, '')}
-            </p>
-          </blockquote>
-        );
-      }
-      // Standard Paragraph
-      else {
-        flushBulletList(index);
-        elements.push(
-          <p
-            key={`p-${index}`}
-            className={`my-4 text-slate-800 ${fontSizes}`}
-            dangerouslySetInnerHTML={{ __html: formatInline(trimmed) }}
-          />
-        );
-      }
-    });
-
-    flushBulletList(lines.length);
-    return elements;
-  };
 
   return (
     <div className="article-body max-w-3xl">
@@ -149,7 +40,7 @@ export const ArticleBody: React.FC<ArticleBodyProps> = ({
 
       {/* Main Text Content */}
       <div className="prose prose-slate max-w-none">
-        {renderFormattedParagraphs(bodyText)}
+        <StoryBodyText text={bodyText} design={article.typography?.body} readerScale={{sm:.9,base:1,lg:1.15,xl:1.3}[fontSize]}/>
       </div>
 
       {/* Photo Gallery if format is photo */}

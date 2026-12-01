@@ -28,7 +28,7 @@ const safety = loadSource('src/lib/content-safety.ts');
 
 test('article formatting escapes raw markup while retaining supported inline formatting', () => {
   const html = safety.formatInline('**News** <img src=x onerror="alert(1)"> *details* `<script>bad()</script>`');
-  assert.ok(html.includes('<strong class="font-bold text-slate-900">News</strong>'));
+  assert.match(html, /<strong\b[^>]*>News<\/strong>/);
   assert.ok(html.includes('<em class="italic">details</em>'));
   assert.ok(html.includes('&lt;img src=x onerror=&quot;alert(1)&quot;&gt;'));
   assert.ok(!html.includes('<img'));
