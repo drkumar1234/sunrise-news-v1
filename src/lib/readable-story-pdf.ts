@@ -23,10 +23,15 @@ export function readableStoryHtml(story: ReadableStory, stylesheets: string[], o
 }
 
 export async function openReadableStoryPdf(story: ReadableStory): Promise<void> {
-  const view = window.open('', '_blank');
+  const view = window.open(new URL('/print-preview.html', window.location.origin).href, '_blank');
   if (!view) throw new Error('Allow the PDF preview window and try again.');
   view.opener = null;
+  await new Promise<void>((resolve, reject) => {
+    const timeout = window.setTimeout(() => reject(new Error('The PDF preview did not load. Please try again.')), 20000);
+    view.addEventListener('load', () => { window.clearTimeout(timeout); resolve(); }, {once:true});
+  });
   const stylesheets = Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')).map(link=>link.href);
+  view.document.open();
   view.document.write(readableStoryHtml(story, stylesheets, window.location.origin));
   view.document.close();
   await new Promise<void>(resolve=>{if(view.document.readyState==='complete')resolve();else view.addEventListener('load',()=>resolve(),{once:true});});
