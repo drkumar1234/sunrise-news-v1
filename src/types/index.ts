@@ -66,7 +66,10 @@ export interface CorrectionNotice {
   editorName: string;
 }
 
+import type { StoryTypography } from '@/lib/story-typography';
+
 export interface ArticleRevision {
+  typography?: StoryTypography;
   id: string;
   articleId: string;
   version: number;
@@ -84,6 +87,7 @@ export interface ArticleRevision {
 }
 
 export interface Article {
+  typography?: StoryTypography;
   id: string;
   slug: string;
   headline: string;

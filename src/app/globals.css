@@ -1,4 +1,5 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Noto+Sans+Telugu:wght@300;400;500;600;700;800&family=Noto+Serif+Telugu:wght@400;800&family=Ramabhadra&family=Mandali&family=NTR&family=Tiro+Telugu:ital@0;1&family=Merriweather:ital,wght@0,300;0,400;0,700;1,300;1,400&display=swap');
+@import './story-fonts.css';
 
 @tailwind base;
 @tailwind components;
@@ -87,3 +88,16 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
 }
+
+/* Shared publication typography, also captured by the news clip exporter. */
+.story-body-text{font-size:18px;line-height:1.85;color:#1e293b;overflow-wrap:anywhere;white-space:pre-wrap;}
+.story-body-text p{margin:0 0 1em;color:inherit;font:inherit;}
+.story-body-text h2{font-size:1.5em;font-weight:800;line-height:1.45;margin:1.2em 0 .6em;color:inherit;}
+.story-body-text h3{font-size:1.2em;font-weight:700;line-height:1.5;margin:1em 0 .5em;color:inherit;}
+.story-body-text ul,.story-body-text ol{padding-left:1.5em;margin:1em 0;}
+.story-body-text ul{list-style:disc;}.story-body-text ol{list-style:decimal;}
+.story-body-text li{margin:.35em 0;color:inherit;}
+.story-body-text blockquote{border-left:4px solid #ff6333;padding:.5em 1em;margin:1em 0;font-style:italic;color:inherit;}
+.story-body-text strong{font-weight:800;color:inherit;}
+
+html{scrollbar-gutter:stable;}

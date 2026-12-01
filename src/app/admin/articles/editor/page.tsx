@@ -11,10 +11,12 @@ import {
 } from 'lucide-react';
 import { Category, Tag, Author, Article, ArticleStatus, Language, ArticleRevision } from '@/types';
 import { adminRequest } from '@/lib/admin-client';
-import { formatInline } from '@/lib/content-safety';
+import { storyTextStyle, type StoryTypography } from '@/lib/story-typography';
+import { StoryDesignControls } from '@/components/article/StoryDesignControls';
+import { StoryBodyText } from '@/components/article/StoryBodyText';
 import { slugifyHeadline } from '@/lib/article-slug';
 
-import { DEFAULT_HEADLINE_STYLE, headlineCSS, type HeadlineStyle } from '@/lib/headline-style';
+import { DEFAULT_HEADLINE_STYLE, headlineCSS, headlineHighlightCSS, type HeadlineStyle } from '@/lib/headline-style';
 import { HeadlineStyleControls } from '@/components/admin/HeadlineStyleControls';
 import { Suspense } from 'react';
 
@@ -52,6 +54,7 @@ function ArticleEditorContent() {
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
 
   // Form State
+  const [typography, setTypography] = useState<StoryTypography>({});
   const [headline, setHeadline] = useState('');
   const [headlineTe, setHeadlineTe] = useState('');
   const [headlineTeStyle, setHeadlineTeStyle] = useState<HeadlineStyle>(DEFAULT_HEADLINE_STYLE);
@@ -146,6 +149,7 @@ function ArticleEditorContent() {
             setManualSlug(true);
             setSummary(a.summary || '');
             setSummaryTe(a.summaryTe || '');
+            setTypography(a.typography || {});
             setBody(a.body || '');
             setBodyTe(a.bodyTe || '');
             setCategoryId(a.categoryId || '');
@@ -379,6 +383,7 @@ function ArticleEditorContent() {
     const finalSlug = rawSlug || generateSlug(finalHeadline || finalHeadlineTe);
 
     const payload = {
+      typography,
       headline: finalHeadline,
       headlineTe: finalHeadlineTe,
       headlineTeStyle,
@@ -478,6 +483,7 @@ function ArticleEditorContent() {
     const data = await adminRequest(`/api/articles/${editId}/restore`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ revisionId: rev.id }) });
     setHeadline(data.article.headline);
     setSummary(data.article.summary);
+    setTypography(data.article.typography || {});
     setBody(data.article.body);
     setHeadlineTe(data.article.headlineTe || '');
     setHeadlineTeStyle(data.article.headlineTeStyle || DEFAULT_HEADLINE_STYLE);
@@ -656,6 +662,16 @@ function ArticleEditorContent() {
             )}
           </div>
 
+          <StoryDesignControls value={typography} onChange={setTypography}/>
+
+          {previewMode && <section aria-label="Story design preview" className="bg-white border rounded-xl p-6" lang={language}>
+            <h2 className="text-xs font-bold text-slate-500 uppercase mb-5">Published text preview</h2>
+            <div data-testid="story-design-preview">
+              <h1 className="text-4xl font-black mb-4 whitespace-pre-wrap" style={{...(language === 'te' ? headlineCSS(headlineTeStyle) : {}),...storyTextStyle(typography.headline)}}><span style={language === 'te' ? headlineHighlightCSS(headlineTeStyle) : undefined}>{language === 'te' ? headlineTe || headline : headline || headlineTe}</span></h1>
+              {(language === 'te' ? summaryTe || summary : summary || summaryTe).trim() !== (language === 'te' ? bodyTe || body || summaryTe || summary : body || bodyTe || summary || summaryTe).trim() && <p className="mb-5" style={storyTextStyle(typography.summary)}>{language === 'te' ? summaryTe || summary : summary || summaryTe}</p>}
+              <StoryBodyText text={language === 'te' ? bodyTe || body || summaryTe || summary : body || bodyTe || summary || summaryTe} design={typography.body}/>
+            </div>
+          </section>}
           {/* 2. HEADLINES (Bilingual) */}
           <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4">
 
@@ -668,13 +684,13 @@ function ArticleEditorContent() {
                 type="text"
                 lang="te"
                 aria-label="Telugu headline"
-                style={{ ...headlineCSS(headlineTeStyle), fontSize: Math.min(headlineTeStyle.fontSize, 32) }}
+                style={{ ...headlineCSS(headlineTeStyle), ...storyTextStyle(typography.headline) }}
                 value={headlineTe}
                 onChange={(e) => handleHeadlineTeChange(e.target.value)}
                 placeholder="ప్రామాణిక పత్రికా భాషలో తెలుగు శీర్షిక..."
                 className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-base font-bold text-slate-900 font-telugu bg-white"
               />
-              <HeadlineStyleControls value={headlineTeStyle} onChange={setHeadlineTeStyle} headline={headlineTe} />
+              <details className="mt-3"><summary className="cursor-pointer text-sm text-slate-600">Headline highlight & effects</summary><HeadlineStyleControls value={headlineTeStyle} onChange={setHeadlineTeStyle} headline={headlineTe} /></details>
             </div>
 
             {/* Permanent Slug Field */}
@@ -723,6 +739,7 @@ function ArticleEditorContent() {
                 lang="te"
                 aria-label="Telugu Summary (తెలుగు సారాంశం)"
                 value={summaryTe}
+                    style={storyTextStyle(typography.body)}
                 onChange={(e) => setSummaryTe(e.target.value)}
                 placeholder="కథనం ప్రధాన సారాంశం తెలుగులో..."
                 className="w-full p-3 border border-slate-300 rounded-lg text-sm font-telugu bg-white"
@@ -803,17 +820,14 @@ function ArticleEditorContent() {
               </button>
             </div>
 
-            {previewMode ? (
-              <div className="prose prose-slate max-w-none p-4 bg-slate-50 rounded-lg border border-slate-200 min-h-[300px]">
-                <div className="whitespace-pre-wrap" dangerouslySetInnerHTML={{ __html: formatInline(body) }} />
-              </div>
-            ) : (
+
               <div className="space-y-4">
                 <div>
                   <span className="text-[11px] font-bold text-slate-600 block mb-1">English Body:</span>
                   <textarea
                     rows={12}
                     value={body}
+                    style={storyTextStyle(typography.body)}
                     onChange={(e) => setBody(e.target.value)}
                     placeholder="Write or paste your comprehensive news article content..."
                     className="w-full p-3 border border-slate-300 rounded-lg text-sm font-sans bg-white leading-relaxed"
@@ -825,13 +839,14 @@ function ArticleEditorContent() {
                   <textarea
                     rows={8}
                     value={bodyTe}
+                    style={storyTextStyle(typography.body)}
                     onChange={(e) => setBodyTe(e.target.value)}
                     placeholder="తెలుగు పాఠం ఇక్కడ రాయండి..."
                     className="w-full p-3 border border-slate-300 rounded-lg text-sm font-telugu bg-white leading-relaxed"
                   />
                 </div>
               </div>
-            )}
+
           </details>
 
           {/* 5. FACT-CHECK SECTION (Optional) */}

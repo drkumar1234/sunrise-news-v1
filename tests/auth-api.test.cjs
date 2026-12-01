@@ -390,3 +390,18 @@ test('employee designations update public bylines without changing CMS permissio
   assert.equal((await employees.PATCH(request('PATCH','/api/admin/employees',{id:employee.id,designation:'Owner'},owner))).status,400);
   assert.equal((await employees.PATCH(request('PATCH','/api/admin/employees',{id:employee.id,designation:'Editor'}))).status,401);
 });
+test('story design persists through save, public reads, partial edits and revision restore', async () => {
+ const owner=await signedCookie();const current=await db.getAllData();
+ const {DEFAULT_TEXT_DESIGNS}=require('../src/lib/story-typography.ts');
+ const typography={headline:{...DEFAULT_TEXT_DESIGNS.headline,font:'suranna',color:'#990000'},body:{...DEFAULT_TEXT_DESIGNS.body,font:'mandali',size:21}};
+ const input={slug:'designed-story-regression',headline:'Designed story',body:'## Section\n**Bold** and *italic*',categoryId:current.categories[0].id,authorId:current.authors[0].id,typography};
+ const createdResponse=await articles.POST(request('POST','/api/articles',input,owner));assert.equal(createdResponse.status,201);const created=(await createdResponse.json()).article;
+ assert.deepEqual(created.typography,typography);
+ assert.equal((await article.PUT(request('PUT','/api/articles/'+created.id,{status:'published',headline:'Updated story'},owner),context(created.id))).status,200);
+ const publicStory=(await(await article.GET(request(),context(created.id))).json()).article;assert.deepEqual(publicStory.typography,typography);
+ const changed={headline:{...typography.headline,font:'ntr'}};await article.PUT(request('PUT','/api/articles/'+created.id,{typography:changed},owner),context(created.id));
+ const revisions=await db.getArticleRevisions(created.id);assert.deepEqual(revisions[0].typography,typography);
+ assert.equal((await restore.POST(request('POST','/api/articles/'+created.id+'/restore',{revisionId:revisions[0].id},owner),context(created.id))).status,200);
+ assert.deepEqual((await db.getArticleById(created.id)).typography,typography);
+ assert.equal((await article.PUT(request('PUT','/api/articles/'+created.id,{typography:{body:{...typography.body,font:'evil-font'}}},owner),context(created.id))).status,400);
+});

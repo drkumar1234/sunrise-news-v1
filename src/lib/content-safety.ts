@@ -34,7 +34,7 @@ export function escapeHtml(text: string): string {
 
 export function formatInline(text: string): string {
   return escapeHtml(text)
-    .replace(/\*\*(.*?)\*\*/g, '<strong class="font-bold text-slate-900">$1</strong>')
+    .replace(/\*\*(.*?)\*\*/g, '<strong class="font-bold">$1</strong>')
     .replace(/\*(.*?)\*/g, '<em class="italic">$1</em>')
     .replace(/`(.*?)`/g, '<code class="bg-slate-100 px-1 py-0.5 rounded text-xs font-mono">$1</code>');
 }

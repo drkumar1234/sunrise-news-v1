@@ -1,4 +1,5 @@
 'use client';
+import { storyTextStyle } from '@/lib/story-typography';
 
 import { headlineCSS, headlineHighlightCSS } from '@/lib/headline-style';
 import React, { useState } from 'react';
@@ -92,7 +93,7 @@ export function ArticleViewClient({
   };
 
   return (
-    <article className="max-w-7xl mx-auto px-4 py-8">
+    <article data-published-article={article.id} className="max-w-7xl mx-auto px-4 py-8">
       {/* Schema.org Structured Data */}
       <script
         type="application/ld+json"
@@ -140,13 +141,13 @@ export function ArticleViewClient({
         </div>
 
         {/* Main Headline */}
-        <h1 style={isTelugu ? headlineCSS(article.headlineTeStyle) : undefined} className="text-3xl md:text-5xl font-black text-slate-950 leading-tight tracking-tight mb-4">
+        <h1 style={{...(isTelugu ? headlineCSS(article.headlineTeStyle) : {}),...storyTextStyle(article.typography?.headline)}} className="text-3xl md:text-5xl font-black text-slate-950 leading-tight tracking-tight mb-4">
           <span style={isTelugu ? headlineHighlightCSS(article.headlineTeStyle) : undefined}>{headline}</span>
         </h1>
 
         {/* Summary / Subheadline */}
         {summary && summary.trim() !== (isTelugu && article.bodyTe ? article.bodyTe : article.body).trim() && (
-          <p className="text-lg md:text-xl text-slate-600 leading-relaxed font-serif mb-6">
+          <p style={storyTextStyle(article.typography?.summary)} className="text-lg md:text-xl text-slate-600 leading-relaxed font-serif mb-6">
             {summary}
           </p>
         )}
@@ -212,6 +213,7 @@ export function ArticleViewClient({
         <div className="lg:col-span-8">
           {/* Interactive Reader Tools with News Clipper */}
           <ReaderTools
+            article={article}
             headline={headline}
             articleUrl={`${siteUrl}/${lang}/article/${encodeURIComponent(article.slug)}`}
             lang={lang}

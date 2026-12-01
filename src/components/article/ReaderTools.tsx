@@ -5,11 +5,12 @@ import {
   Share2, Copy, Check, Printer, Bookmark, 
   MessageCircle, Twitter, Facebook, Linkedin, Send 
 } from 'lucide-react';
-import { Language } from '@/types';
+import { Article, Language } from '@/types';
 import { DashedClipIcon } from '@/components/clipper/DashedClipIcon';
 import { NewsClipperModal } from '@/components/clipper/NewsClipperModal';
 
 interface ReaderToolsProps {
+  article?: Article;
   headline: string;
   articleUrl: string;
   lang: Language;
@@ -25,6 +26,7 @@ interface ReaderToolsProps {
 }
 
 export const ReaderTools: React.FC<ReaderToolsProps> = ({
+  article,
   headline,
   articleUrl,
   lang,
@@ -233,6 +235,7 @@ export const ReaderTools: React.FC<ReaderToolsProps> = ({
 
       {/* Interactive News Clipper Modal */}
       <NewsClipperModal
+        article={article}
         isOpen={clipperOpen}
         onClose={() => setClipperOpen(false)}
         headline={headline}

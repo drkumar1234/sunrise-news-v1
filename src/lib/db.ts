@@ -297,6 +297,7 @@ function applyArticleUpdate(db: DatabaseSchema, id: string, updates: Partial<Art
   const version = Math.max(0, ...db.revisions.filter(revision => revision.articleId === id).map(revision => revision.version)) + 1;
   db.revisions.unshift({
     id: `rev-${randomUUID()}`, articleId: id, version,
+    typography: structuredClone(current.typography || {}),
     headline: current.headline, headlineTe: text(current.headlineTe), headlineTeStyle: current.headlineTeStyle,
     summary: current.summary, summaryTe: text(current.summaryTe), body: current.body, bodyTe: text(current.bodyTe),
     editorId: user.id, editorName: user.name, createdAt: now, changeNote: changeNote || 'Article updated',
@@ -330,6 +331,7 @@ export async function restoreRevision(articleId: string, revisionId: string, use
     const revision = db.revisions.find(item => item.id === revisionId && item.articleId === articleId);
     if (!revision) return null;
     const updates: Partial<Article> = { headline: revision.headline, summary: revision.summary, body: revision.body };
+    if (Object.prototype.hasOwnProperty.call(revision, 'typography')) updates.typography = structuredClone(revision.typography || {});
     if (Object.prototype.hasOwnProperty.call(revision, 'headlineTeStyle')) updates.headlineTeStyle = revision.headlineTeStyle;
     // Old revisions contain only English; do not erase current Telugu content.
     if (Object.prototype.hasOwnProperty.call(revision, 'headlineTe')) updates.headlineTe = revision.headlineTe;
