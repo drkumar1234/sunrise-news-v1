@@ -9,6 +9,12 @@ export interface ReadableStory {
   image?: string; imageCaption?: string; lang: Language; article?: Article;
 }
 const css = (values: Record<string, unknown>) => escapeHtml(Object.entries(values).filter(([,value])=>value!==undefined).map(([key,value])=>key.replace(/[A-Z]/g,letter=>'-'+letter.toLowerCase())+':'+String(value)).join(';'));
+/** Keep a full-size story on one PDF page, including print margins and rounding allowance. */
+export function singlePageHeightMm(contentHeightPx: number): number {
+  const height = Math.max(100, Math.ceil(contentHeightPx * 25.4 / 96) + 26);
+  if (!Number.isFinite(contentHeightPx) || contentHeightPx <= 0 || height > 5080) throw new Error('This story exceeds the single-page PDF size limit.');
+  return height;
+}
 /** Only story data is rendered: ads, sidebars, controls and website navigation cannot enter this document. */
 export function readableStoryHtml(story: ReadableStory, stylesheets: string[], origin: string): string {
   const heading = {...(story.lang === 'te' ? headlineCSS(story.article?.headlineTeStyle) : {}), ...storyTextStyle(story.article?.typography?.headline)};
@@ -37,8 +43,16 @@ export async function openReadableStoryPdf(story: ReadableStory): Promise<void> 
   await new Promise<void>(resolve=>{if(view.document.readyState==='complete')resolve();else view.addEventListener('load',()=>resolve(),{once:true});});
   await view.document.fonts.ready;
   await Promise.all(Array.from(view.document.images).map(image=>image.decode().catch(()=>undefined)));
+  // Measure at the exact printable width, so the saved page needs no text scaling.
+  const main = view.document.querySelector<HTMLElement>('main.readable-story')!;
+  main.style.cssText = 'display:flow-root;width:186mm;max-width:none;padding:0;margin:0 auto';
+  const masthead = view.document.querySelector<HTMLElement>('.readable-masthead')!;
+  masthead.style.marginLeft = '0'; masthead.style.marginRight = '0';
+  const pageStyle = view.document.createElement('style');
+  pageStyle.textContent = `@page{size:210mm ${singlePageHeightMm(main.getBoundingClientRect().height)}mm;margin:12mm}`;
+  view.document.head.appendChild(pageStyle);
   const button = view.document.getElementById('save-sharp-pdf') as HTMLButtonElement;
   button.disabled = false;
   button.onclick = () => view.print();
-  view.document.getElementById('export-ready')!.textContent = 'Ready: full-width A4 pages, embedded fonts, no ads.';
+  view.document.getElementById('export-ready')!.textContent = 'Ready: one continuous page, sharp text, no ads. Save as PDF using the document’s custom page size.';
 }
