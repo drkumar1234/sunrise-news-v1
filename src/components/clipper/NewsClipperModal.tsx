@@ -147,23 +147,26 @@ export const NewsClipperModal: React.FC<NewsClipperModalProps> = ({
       {error && <p role="alert" className="bg-red-100 text-red-800 p-3 text-center">{error}</p>}
       <div className={`flex-1 min-h-0 overflow-auto p-4 md:p-8 bg-neutral-900 ${creating ? 'pointer-events-none' : ''}`}>
         <div className="max-w-3xl mx-auto bg-[#FAF8F3] shadow-2xl" lang={lang}>
-          <div ref={headerRef} className="bg-[#FAF8F3] px-6 pt-5 pb-3 text-center border-b-2 border-neutral-900 text-neutral-800">
-            <img src="/brand/news-clip-logo.jpg" alt="Sunrise News Telugu Daily" className="block w-full max-w-xs h-auto mx-auto" />
-            <p className="mt-2 text-sm font-semibold" data-testid="clip-date">{dateStr}</p>
+          <div ref={headerRef} className="bg-[#FAF8F3] text-center text-neutral-800" data-testid="clip-masthead">
+            <div className="px-6 pt-6 pb-4">
+              <img src="/brand/news-clip-logo.jpg" alt="Sunrise News Telugu Daily" style={{width:'62%',maxWidth:360}} className="block h-auto mx-auto" />
+              <p className="mt-3 text-sm font-semibold" data-testid="clip-date">{dateStr}</p>
+            </div>
+            <div style={{height:3,background:'linear-gradient(to right,#ff6333 0%,#f5b400 60%,#172033 60%)'}} />
           </div>
           <div className="relative">
-            <div ref={newsRef} data-testid="clip-news-item" className="bg-white text-neutral-900 p-5 md:p-8">
+            <div ref={newsRef} data-testid="clip-news-item" className="bg-white text-neutral-900 p-6">
               {preset !== 'photo' && <>
                 <div className="flex justify-between gap-3 text-xs border-b border-neutral-400 pb-2 mb-4"><span>{location}</span><span>{categoryName}</span></div>
                 <h2 style={{...(isTelugu ? headlineCSS(article?.headlineTeStyle) : {}),...storyTextStyle(article?.typography?.headline),fontSize:Math.max(32,article?.typography?.headline?.size || article?.headlineTeStyle?.fontSize || 36)+'px'}} className="text-2xl md:text-3xl font-black leading-tight mb-3"><span style={isTelugu ? headlineHighlightCSS(article?.headlineTeStyle) : undefined}>{headline}</span></h2>
-                <p className="text-xs text-neutral-600 mb-4">By <strong>{authorName}</strong></p>
+                {(preset !== 'story' || summary.trim() !== body.trim()) && <p style={storyTextStyle(article?.typography?.summary)} className="font-bold text-base leading-relaxed whitespace-pre-wrap mb-4">{summary}</p>}
+                <p className="text-xs text-neutral-600 border-y border-neutral-200 py-3 mb-4">By <strong>{authorName}</strong></p>
               </>}
               {featuredImage && preset !== 'headline' && <div className="my-3">
                 <img src={safeUrl(featuredImage, '/brand/news-clip-logo.jpg')} alt={headline} className="w-full h-auto max-h-[400px] object-contain block" />
                 {imageCaption && <p className="text-xs text-neutral-600 mt-2">{imageCaption}</p>}
               </div>}
               {preset !== 'photo' && <>
-                {(preset !== 'story' || summary.trim() !== body.trim()) && <p style={storyTextStyle(article?.typography?.summary)} className="font-bold text-base leading-relaxed whitespace-pre-wrap mb-4">{summary}</p>}
                 {preset === 'story' && <StoryBodyText text={body} design={{font:'noto-sans',weight:400,italic:false,underline:false,color:'#172033',align:'left',lineHeight:1.85,letterSpacing:0,...article?.typography?.body,...{size:Math.max(22,article?.typography?.body?.size||22)}}}/>}
               </>}
             </div>
