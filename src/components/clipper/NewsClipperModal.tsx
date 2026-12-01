@@ -5,6 +5,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { StoryBodyText } from '@/components/article/StoryBodyText';
 import { storyTextStyle } from '@/lib/story-typography';
+import { clipPixelRatio } from '@/lib/clip-quality';
 import { safeUrl } from '@/lib/content-safety';
 import { cropPixels, FULL_CROP, type CropRect } from '@/lib/clip-crop';
 import { getSiteUrl } from '@/lib/site-url';
@@ -97,7 +98,8 @@ export const NewsClipperModal: React.FC<NewsClipperModalProps> = ({
         document.body.appendChild(clone);
         const { toPng, getFontEmbedCSS } = await import('html-to-image');
         const fontEmbedCSS = await getFontEmbedCSS(clone);
-        const pixelRatio = Math.min(2, Math.sqrt(12000000 / (clone.offsetWidth * clone.offsetHeight)));
+        await document.fonts.ready;
+        const pixelRatio = clipPixelRatio(clone.offsetWidth, clone.offsetHeight);
         const png = await toPng(clone, {pixelRatio,fontEmbedCSS,backgroundColor:'#ffffff',includeQueryParams:true,style:{position:'static',left:'auto',top:'auto'}});
         if (active) setPublishedSnapshot(png);
       } catch { if (active) setSnapshotError('Could not capture the published layout. Retry after images load, or select Story Card.'); }
@@ -121,9 +123,10 @@ export const NewsClipperModal: React.FC<NewsClipperModalProps> = ({
     try {
       await document.fonts.ready;
       const { toCanvas, getFontEmbedCSS } = await import('html-to-image');
+      await Promise.all(Array.from(newsRef.current.querySelectorAll('img')).map(img => img.decode().catch(() => undefined)));
       const fontEmbedCSS = await getFontEmbedCSS(newsRef.current);
       // Keep memory bounded for long stories; use actual canvas pixels when cropping.
-      const pixelRatio = Math.min(2, Math.sqrt(12000000 / (newsRef.current.offsetWidth * newsRef.current.offsetHeight)));
+      const pixelRatio = clipPixelRatio(newsRef.current.offsetWidth, newsRef.current.offsetHeight);
       const options = { pixelRatio, fontEmbedCSS, backgroundColor: '#FAF8F3', includeQueryParams: true };
       let paper: HTMLCanvasElement;
       if (preset === 'published') {
