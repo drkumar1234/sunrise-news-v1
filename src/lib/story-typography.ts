@@ -1,3 +1,4 @@
+import { SUPPLIED_TELUGU_FONTS } from './supplied-telugu-fonts';
 import type { CSSProperties } from 'react';
 export const STORY_FONTS = [
  {id:'noto-sans',name:'Noto Sans Telugu',family:'Story Noto Sans Telugu',kind:'Clean / modern'},
@@ -8,6 +9,7 @@ export const STORY_FONTS = [
  {id:'gurajada',name:'Gurajada',family:'Story Gurajada',kind:'Expressive display'},
  {id:'ntr',name:'NTR',family:'Story NTR',kind:'Compact / editorial'},
  {id:'timmana',name:'Timmana',family:'Story Timmana',kind:'Calligraphic display'},
+ ...SUPPLIED_TELUGU_FONTS,
 ] as const;
 export type StoryFont = typeof STORY_FONTS[number]['id'];
 export type TextDesign = {font:StoryFont;size:number;weight:400|500|600|700|800|900;italic:boolean;underline:boolean;color:string;align:'left'|'center'|'right'|'justify';lineHeight:number;letterSpacing:number};

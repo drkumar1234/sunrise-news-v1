@@ -1,5 +1,6 @@
+import { SUPPLIED_TELUGU_FONTS } from './supplied-telugu-fonts';
 import type { CSSProperties } from 'react';
-export const TELUGU_FONTS = ['Noto Sans Telugu', 'Noto Serif Telugu', 'Ramabhadra', 'Mandali', 'NTR', 'Tiro Telugu'] as const;
+export const TELUGU_FONTS = ['Noto Sans Telugu', 'Noto Serif Telugu', 'Ramabhadra', 'Mandali', 'NTR', 'Tiro Telugu', ...SUPPLIED_TELUGU_FONTS.map(font => font.name)] as const;
 export interface HeadlineStyle {
   fontFamily: typeof TELUGU_FONTS[number]; fontSize: number; color: string; bold: boolean; italic: boolean;
   underline?: boolean; strike?: boolean; highlightColor?: string; effect?: 'none' | 'shadow' | 'outline' | 'glow'; letterSpacing?: number;
@@ -16,7 +17,7 @@ export function validHeadlineStyle(value: unknown): value is HeadlineStyle {
 }
 export function headlineCSS(value?: HeadlineStyle): CSSProperties | undefined {
   if (!validHeadlineStyle(value)) return undefined;
-  return { fontFamily: "'" + value.fontFamily + "', 'Noto Sans Telugu', sans-serif", fontSize: 'clamp(18px, 7vw, ' + value.fontSize + 'px)', color: value.color, fontWeight: value.bold ? 800 : 400, fontStyle: value.italic ? 'italic' : 'normal', overflowWrap: 'anywhere',
+  return { fontFamily: "'" + (SUPPLIED_TELUGU_FONTS.find(font => font.name === value.fontFamily)?.family || value.fontFamily) + "', 'Noto Sans Telugu', sans-serif", fontSize: 'clamp(18px, 7vw, ' + value.fontSize + 'px)', color: value.color, fontWeight: value.bold ? 800 : 400, fontStyle: value.italic ? 'italic' : 'normal', overflowWrap: 'anywhere',
     textDecorationLine: [value.underline ? 'underline' : '', value.strike ? 'line-through' : ''].filter(Boolean).join(' ') || 'none',
     textUnderlineOffset: '0.12em', letterSpacing: value.letterSpacing === undefined ? undefined : value.letterSpacing + 'px',
     textShadow: value.effect === 'shadow' ? '2px 2px 3px rgba(0,0,0,0.3)' : value.effect === 'glow' ? '0 0 6px currentColor' : undefined,
