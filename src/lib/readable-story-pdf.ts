@@ -1,0 +1,39 @@
+import type { Article, Language } from '@/types';
+import { escapeHtml, safeUrl } from './content-safety';
+import { formatStoryBody } from './story-body';
+import { storyTextStyle } from './story-typography';
+import { headlineCSS, headlineHighlightCSS } from './headline-style';
+
+export interface ReadableStory {
+  headline: string; summary: string; body: string; authorName: string; date: string;
+  image?: string; imageCaption?: string; lang: Language; article?: Article;
+}
+const css = (values: Record<string, unknown>) => escapeHtml(Object.entries(values).filter(([,value])=>value!==undefined).map(([key,value])=>key.replace(/[A-Z]/g,letter=>'-'+letter.toLowerCase())+':'+String(value)).join(';'));
+/** Only story data is rendered: ads, sidebars, controls and website navigation cannot enter this document. */
+export function readableStoryHtml(story: ReadableStory, stylesheets: string[], origin: string): string {
+  const heading = {...(story.lang === 'te' ? headlineCSS(story.article?.headlineTeStyle) : {}), ...storyTextStyle(story.article?.typography?.headline)};
+  const bodyStyle = {...storyTextStyle(story.article?.typography?.body), fontSize: Math.max(22, story.article?.typography?.body?.size || 22)+'px', lineHeight:1.85};
+  const image = safeUrl(story.image, '');
+  return `<!doctype html><html lang="${story.lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><base href="${escapeHtml(origin)}/"><title>${escapeHtml(story.headline)}</title>${stylesheets.map(url=>`<link rel="stylesheet" href="${escapeHtml(safeUrl(url, ''))}">`).join('')}<style>
+    @page{size:A4 portrait;margin:12mm}*{box-sizing:border-box}html,body{margin:0;background:white;color:#172033;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    body{font-family:'Story Noto Sans Telugu',sans-serif}.export-tools{position:sticky;top:0;padding:16px;background:#0f172a;color:white;font:16px Arial,sans-serif}.export-tools button{background:#fff;color:#0f172a;border:0;border-radius:6px;padding:10px 16px;font-weight:bold;cursor:pointer}.export-tools p{margin:8px 0 0}
+    .readable-story{max-width:760px;margin:auto;padding:24px}.readable-logo{display:block;width:260px;max-width:65%;height:auto;margin:0 auto 10px}.readable-meta{font-size:14px;margin:10px 0 18px;color:#334155}.readable-story h1{font-size:38px;line-height:1.45;margin:16px 0;overflow-wrap:anywhere}.readable-photo{display:block;max-width:100%;max-height:300px;object-fit:contain;margin:18px auto}.readable-summary{font-size:21px;line-height:1.8;font-weight:600;margin:18px 0}.readable-story figure{margin:0}.readable-story figcaption{font-size:12px;color:#475569;margin-bottom:18px}
+    @media print{.export-tools{display:none!important}main.readable-story{max-width:none!important;width:100%!important;margin:0!important;padding:0!important}h1,h2,h3{break-after:avoid}p{orphans:3;widows:3}figure{break-inside:avoid}}
+    </style></head><body><nav class="export-tools no-print"><button id="save-sharp-pdf" disabled>Save as PDF / Print</button><p id="export-ready">Preparing fonts and images…</p><p>Choose “Save as PDF” in the print dialog. This document contains selectable text; photos retain their original resolution.</p></nav><main class="readable-story"><img class="readable-logo" src="/brand/news-clip-logo.jpg" alt="Sunrise News"><p class="readable-meta">${escapeHtml(story.date)} · ${escapeHtml(story.authorName)}</p><h1 style="${css(heading)}"><span style="${css(story.lang==='te' ? {...headlineHighlightCSS(story.article?.headlineTeStyle)} : {})}">${escapeHtml(story.headline)}</span></h1>${story.summary.trim()&&story.summary.trim()!==story.body.trim()?`<p class="readable-summary">${escapeHtml(story.summary)}</p>`:''}${image?`<figure><img class="readable-photo" src="${escapeHtml(image)}" alt="${escapeHtml(story.headline)}">${story.imageCaption?`<figcaption>${escapeHtml(story.imageCaption)}</figcaption>`:''}</figure>`:''}<div class="story-body-text" style="${css(bodyStyle)}">${formatStoryBody(story.body)}</div></main></body></html>`;
+}
+
+export async function openReadableStoryPdf(story: ReadableStory): Promise<void> {
+  const view = window.open('', '_blank');
+  if (!view) throw new Error('Allow the PDF preview window and try again.');
+  view.opener = null;
+  const stylesheets = Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')).map(link=>link.href);
+  view.document.write(readableStoryHtml(story, stylesheets, window.location.origin));
+  view.document.close();
+  await new Promise<void>(resolve=>{if(view.document.readyState==='complete')resolve();else view.addEventListener('load',()=>resolve(),{once:true});});
+  await view.document.fonts.ready;
+  await Promise.all(Array.from(view.document.images).map(image=>image.decode().catch(()=>undefined)));
+  const button = view.document.getElementById('save-sharp-pdf') as HTMLButtonElement;
+  button.disabled = false;
+  button.onclick = () => view.print();
+  view.document.getElementById('export-ready')!.textContent = 'Ready: full-width A4 pages, embedded fonts, no ads.';
+}
