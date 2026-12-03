@@ -54,12 +54,13 @@ export async function createEpaperPdf(stories:EpaperStory[],date:string,language
   let page!:PDFPage,col=0,y=0,columnTop=0;
   function newPage(){
     page=document.addPage([width,height]);page.node.set(PDFName.of('UserUnit'),PDFNumber.of(EPAPER_SHEET.userUnit));page.setTrimBox(0,0,width,height);
-    const logoWidth=300,logoHeight=logo.height*logoWidth/logo.width;
-    page.drawImage(logo,{x:(width-logoWidth)/2,y:height-margin-logoHeight,width:logoWidth,height:logoHeight});
-    const dateY=height-margin-logoHeight-18;
-    drawText(page,dateLabel,body,11,(width-textWidth(dateLabel,body,11))/2,dateY);
-    page.drawLine({start:{x:margin,y:dateY-12},end:{x:width-margin,y:dateY-12},thickness:1,color:rgb(.12,.14,.18)});
-    col=0;columnTop=dateY-30;y=columnTop;
+    const dateSize=25,dateY=height-margin-dateSize;
+    drawText(page,dateLabel,body,dateSize,(width-textWidth(dateLabel,body,dateSize))/2,dateY);
+    const logoWidth=width-2*margin,logoHeight=logo.height*logoWidth/logo.width;
+    const logoY=dateY-18-logoHeight;
+    page.drawImage(logo,{x:margin,y:logoY,width:logoWidth,height:logoHeight});
+    page.drawLine({start:{x:margin,y:logoY-12},end:{x:width-margin,y:logoY-12},thickness:1,color:rgb(.12,.14,.18)});
+    col=0;columnTop=logoY-30;y=columnTop;
     for(let i=1;i<columns;i++){const x=margin+i*(columnWidth+gap)-gap/2;page.drawLine({start:{x,y:columnTop+4},end:{x,y:baselineBottom},thickness:.25,color:rgb(.78,.8,.82)});}
   }
   const nextColumn=()=>{col++;if(col===columns)newPage();else y=columnTop;};

@@ -41,7 +41,7 @@ export function EpaperGenerator({items}:{items:EpaperCandidate[]}){
         import('@/lib/epaper-pdf'),
       ]);
       setProgress('Loading logo and Telugu fonts…');
-      const [logo,bodyFont,headingFont]=await Promise.all([bytes('/brand/news-clip-logo.jpg'),bytes('/fonts/story/noto-sans.ttf'),bytes('/fonts/story/ramabhadra.ttf')]);
+      const [logo,bodyFont,headingFont]=await Promise.all([bytes('/brand/epaper-masthead.jpg'),bytes('/fonts/story/noto-sans.ttf'),bytes('/fonts/story/ramabhadra.ttf')]);
       const assets:EpaperAssets={logo,bodyFont,headingFont,images:{}};const missing:string[]=[];
       for(let start=0;start<stories.length;start+=3){
         setProgress(`Loading story photos ${Math.min(start+3,stories.length)} / ${stories.length}…`);

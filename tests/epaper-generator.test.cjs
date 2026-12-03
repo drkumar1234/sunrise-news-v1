@@ -12,7 +12,7 @@ test('E-Paper selection rejects duplicates, invalid counts and invalid dates',()
   assert.throws(()=>editionSelection({...input,date:'2026-02-30'}));
 });
 test('E-Paper PDF keeps exact large-format size, embedded fonts, and full story pagination',async()=>{
-  const assets={logo:new Uint8Array(await readFile('public/brand/news-clip-logo.jpg')),bodyFont:new Uint8Array(await readFile('public/fonts/story/noto-sans.ttf')),headingFont:new Uint8Array(await readFile('public/fonts/story/ramabhadra.ttf')),images:{}};
+  const assets={logo:new Uint8Array(await readFile('public/brand/epaper-masthead.jpg')),bodyFont:new Uint8Array(await readFile('public/fonts/story/noto-sans.ttf')),headingFont:new Uint8Array(await readFile('public/fonts/story/ramabhadra.ttf')),images:{}};
   const stories=Array.from({length:10},(_,i)=>({id:String(i),title:'తెలుగు వార్తలు '+i,summary:'సన్‌రైజ్ న్యూస్',body:('పూర్తి వార్త ప్రజలకు అందుబాటులో ఉంటుంది. తెలుగు అక్షరాలు స్పష్టంగా కనిపిస్తాయి.\n').repeat(35)+' END-STORY-'+i,author:'Reporter',category:'ఆంధ్రప్రదేశ్',location:'అమరావతి',image:'',imageCaption:''}));
   const result=await createEpaperPdf(stories,'2026-12-03','te',assets);
   const document=await PDFDocument.load(result.bytes);assert.ok(result.pages>1);assert.equal(document.getPageCount(),result.pages);
