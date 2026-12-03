@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSession, apiError } from '@/lib/auth';
-import { getArticles, getAdPlacements, getEpaperEditions, getAuthors } from '@/lib/db';
+import { getAllData } from '@/lib/db';
+import { employeeRecords } from '@/lib/employees';
+import { withEmployeeAuthors } from '@/lib/employee-authors';
 import { readMedia } from '@/lib/media-store';
 
 export const dynamic = 'force-dynamic';
@@ -12,11 +14,18 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const admin = await getSession(request);
     const url = `/api/media/${key}`;
     if (!admin) {
-      const [{ articles }, ads, epapers, authors] = await Promise.all([getArticles({ status: 'published' }), getAdPlacements(), getEpaperEditions(), getAuthors()]);
-      const referenced = articles.some(a => a.featuredImage === url || a.mediaUrl === url || a.attachedDocument?.url === url || a.galleryImages?.some(i => i.url === url))
-        || ads.some(a => a.isActive && a.imageUrl === url && a.startDate <= new Date().toISOString().slice(0,10) && a.endDate >= new Date().toISOString().slice(0,10))
-        || epapers.some(edition => edition.file.url === url)
-        || authors.some(author => author.avatar === url && articles.some(article => article.authorId === author.id));
+      // Route handlers do not share React's render cache. Read and normalize the
+      // large database once, rather than once for each public-reference check.
+      const database = await getAllData();
+      const articles = database.articles.filter(article => article.status === 'published');
+      const today = new Date().toISOString().slice(0, 10);
+      let referenced = articles.some(a => a.featuredImage === url || a.mediaUrl === url || a.attachedDocument?.url === url || a.galleryImages?.some(i => i.url === url))
+        || database.adPlacements.some(a => a.isActive && a.imageUrl === url && a.startDate <= today && a.endDate >= today)
+        || database.epapers.some(edition => edition.status === 'published' && edition.file.url === url);
+      if (!referenced) {
+        const authors = withEmployeeAuthors(database.authors, await employeeRecords());
+        referenced = authors.some(author => author.avatar === url && articles.some(article => article.authorId === author.id));
+      }
       if (!referenced) return new NextResponse(null, { status: 404 });
     }
     const media = await readMedia(key);
