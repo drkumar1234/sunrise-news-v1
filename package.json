@@ -18,6 +18,7 @@
     "@netlify/blobs": "^11.1.4",
     "@opennextjs/cloudflare": "1.20.19",
     "clsx": "^2.1.1",
+    "fontkit": "3.0.0",
     "html-to-image": "^1.11.13",
     "lucide-react": "^0.475.0",
     "mammoth": "^1.13.0",
@@ -30,6 +31,7 @@
     "unpdf": "^1.8.1"
   },
   "devDependencies": {
+    "@types/fontkit": "2.0.9",
     "@types/node": "20.17.6",
     "@types/react": "19.3.0",
     "@types/react-dom": "^19.3.0",

@@ -47,6 +47,9 @@ export default async function AdminDashboardPage() {
             <Users className="w-4 h-4" />
             <span>Manage Employees</span>
           </Link>}
+          <Link href="/admin/epapers/generate" className="px-4 py-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-900 rounded-xl text-xs font-bold flex items-center gap-1.5">
+            <FileText className="w-4 h-4" /><span>Generate E-Paper</span>
+          </Link>
           <Link
             href="/admin/articles/editor"
             className="px-4 py-2 bg-brand-orange hover:bg-brand-orange-dark text-white rounded-xl text-xs font-bold transition-colors shadow flex items-center gap-1.5"

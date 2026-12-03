@@ -30,6 +30,7 @@ const epapers = require('../src/app/api/admin/epapers/route.ts');
 const publicEpapers = require('../src/app/api/epapers/route.ts');
 const employees = require('../src/app/api/admin/employees/route.ts');
 const employeePhoto = require('../src/app/api/admin/employee-photo/route.ts');
+const epaperGenerator = require('../src/app/api/admin/epaper-generator/route.ts');
 const media = require('../src/app/api/media/[key]/route.ts');
 const origin = 'https://sunrise.example';
 let dataDirectory, oldEnvironment;
@@ -41,6 +42,23 @@ const request = (method = 'GET', pathname = '/api/articles', data, cookie, suppl
   ...(data === undefined ? {} : { body: JSON.stringify(data) }),
 });
 const signedCookie = async () => `${auth.SESSION_COOKIE}=${await auth.createSession()}`;
+
+test('E-Paper generation requires a same-origin newsroom session and 10–15 published stories', async () => {
+  const cookie=await signedCookie();
+  const records=(await db.getAllData()).articles.slice(0,10);
+  for(const record of records)await db.updateArticle(record.id,{status:'published',internalNotes:'PRIVATE EPAPER NOTE'},{id:'site-owner',name:'Owner',role:'super_admin'});
+  const input={ids:records.map(record=>record.id),date:'2026-12-03',language:'te'};
+  assert.equal((await epaperGenerator.POST(request('POST','/api/admin/epaper-generator',input))).status,401);
+  assert.equal((await epaperGenerator.POST(request('POST','/api/admin/epaper-generator',input,cookie,'https://other.example'))).status,403);
+  assert.equal((await epaperGenerator.POST(request('POST','/api/admin/epaper-generator',{...input,ids:input.ids.slice(0,9)},cookie))).status,400);
+  assert.equal((await epaperGenerator.POST(request('POST','/api/admin/epaper-generator',{...input,date:'2026-02-30'},cookie))).status,400);
+  const response=await epaperGenerator.POST(request('POST','/api/admin/epaper-generator',input,cookie));
+  assert.equal(response.status,200);const payload=await response.json();assert.equal(payload.stories.length,10);
+  assert.equal(payload.sheet.widthCm,320);assert.equal(payload.sheet.heightCm,530);assert.equal(payload.sheet.dpi,300);
+  assert.deepEqual(payload.stories.map(story=>story.id),input.ids);assert.ok(!JSON.stringify(payload).includes('PRIVATE EPAPER NOTE'));
+  await db.updateArticle(records[0].id,{status:'draft'},{id:'site-owner',name:'Owner',role:'super_admin'});
+  assert.equal((await epaperGenerator.POST(request('POST','/api/admin/epaper-generator',input,cookie))).status,409);
+});
 
 test('employee authors include existing accounts, keep credentials private, and publish their uploaded portrait with articles', async () => {
   const ownerCookie = await signedCookie();
