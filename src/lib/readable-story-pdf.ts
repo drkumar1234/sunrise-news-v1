@@ -11,7 +11,7 @@ export interface ReadableStory {
 const css = (values: Record<string, unknown>) => escapeHtml(Object.entries(values).filter(([,value])=>value!==undefined).map(([key,value])=>key.replace(/[A-Z]/g,letter=>'-'+letter.toLowerCase())+':'+String(value)).join(';'));
 /** Keep a full-size story on one PDF page, including print margins and rounding allowance. */
 export function singlePageHeightMm(contentHeightPx: number): number {
-  const height = Math.max(100, Math.ceil(contentHeightPx * 25.4 / 96) + 26);
+  const height = Math.ceil(contentHeightPx * 25.4 / 96 + 20.5);
   if (!Number.isFinite(contentHeightPx) || contentHeightPx <= 0 || height > 5080) throw new Error('This story exceeds the single-page PDF size limit.');
   return height;
 }
@@ -48,8 +48,19 @@ export async function openReadableStoryPdf(story: ReadableStory): Promise<void> 
   main.style.cssText = 'display:flow-root;width:186mm;max-width:none;padding:0;margin:0 auto';
   const masthead = view.document.querySelector<HTMLElement>('.readable-masthead')!;
   masthead.style.marginLeft = '0'; masthead.style.marginRight = '0';
+  const finalBlock = main.querySelector<HTMLElement>('.story-body-text > :last-child');
+  if (finalBlock) finalBlock.style.marginBottom = '0';
+  // FontFaceSet.ready can resolve before the new document's first layout. Load
+  // every used font explicitly at the final width before measuring the page.
+  const fontSpecs = new Set(Array.from(main.querySelectorAll<HTMLElement>('h1,h2,h3,p,li,blockquote,span,.story-body-text')).map(element => {
+    const style = view.getComputedStyle(element);
+    return `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  }));
+  await Promise.all(Array.from(fontSpecs).map(font => view.document.fonts.load(font, main.textContent || 'Telugu')));
+  await view.document.fonts.ready;
+  await new Promise<void>(resolve => view.requestAnimationFrame(() => view.requestAnimationFrame(() => resolve())));
   const pageStyle = view.document.createElement('style');
-  pageStyle.textContent = `@page{size:210mm ${singlePageHeightMm(main.getBoundingClientRect().height)}mm;margin:12mm}`;
+  pageStyle.textContent = `@page{size:210mm ${singlePageHeightMm(main.getBoundingClientRect().height)}mm;margin:12mm 12mm 8mm}`;
   view.document.head.appendChild(pageStyle);
   const button = view.document.getElementById('save-sharp-pdf') as HTMLButtonElement;
   button.disabled = false;
