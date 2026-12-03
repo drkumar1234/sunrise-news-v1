@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState, FormEvent } from 'react';
+import { useEffect, useState, useRef, FormEvent } from 'react';
 import { adminRequest } from '@/lib/admin-client';
 import { AuthorAvatar } from '@/components/article/AuthorAvatar';
 
@@ -18,6 +18,28 @@ export default function EmployeesPage() {
   const [designation, setDesignation] = useState('Editor');
   const [search, setSearch] = useState('');
   const [removing, setRemoving] = useState<Employee | null>(null);
+  const [resetting, setResetting] = useState<Employee | null>(null);
+  const [resetPassword, setResetPassword] = useState('');
+  const [confirmResetPassword, setConfirmResetPassword] = useState('');
+  const resetPasswordInput = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (resetting) resetPasswordInput.current?.focus(); }, [resetting]);
+  function closePasswordReset() { setResetting(null); setResetPassword(''); setConfirmResetPassword(''); }
+  function openPasswordReset(employee: Employee) {
+    setRemoving(null); setResetPassword(''); setConfirmResetPassword(''); setError(''); setMessage(''); setResetting(employee);
+  }
+  async function submitPasswordReset(event: FormEvent) {
+    event.preventDefault();
+    if (!resetting || busy) return;
+    if (resetPassword !== confirmResetPassword) { setError('The new passwords must match.'); return; }
+    setBusy(true); setError(''); setMessage('');
+    try {
+      const { employee } = await adminRequest<{ employee: Employee }>('/api/admin/employee-password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: resetting.id, password: resetPassword, confirmPassword: confirmResetPassword }) });
+      setEmployees(items => items.map(item => item.id === employee.id ? employee : item));
+      closePasswordReset();
+      setMessage(employee.name + "'s password has been changed. Their previous sessions have been revoked; share the new password privately.");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Password reset failed.'); }
+    finally { setBusy(false); }
+  }
   async function refresh() {
     const data = await adminRequest<{ employees: Employee[] }>('/api/admin/employees');
     setEmployees(data.employees); setAllowed(true);
@@ -94,10 +116,19 @@ export default function EmployeesPage() {
       <section className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
         <div className="flex flex-wrap justify-between gap-3"><h2 className="text-xl font-bold">Employee directory <span className="text-sm text-slate-500">({employees.filter(item => !item.removedAt).length} active)</span></h2><label className="text-sm">Search employees<input type="search" value={search} onChange={e => setSearch(e.target.value)} className="border rounded-lg p-2 ml-2" /></label></div>
         <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b text-slate-500"><th className="p-3">Employee</th><th className="p-3">Access</th><th className="p-3">Enrolled</th><th className="p-3">Action</th></tr></thead><tbody>
-          {visible.map(item => <tr key={item.id} className="border-b"><td className="p-3"><div className="flex items-center gap-3"><AuthorAvatar author={{ name: item.name, avatar: item.avatar || '/brand/sunrise-news-logo.jpg', avatarFit: item.avatar ? 'cover' : 'contain' }} className="h-12 w-12 border" /><div><p className="font-bold">{item.name}</p><p className="text-slate-500">{item.email}</p></div></div></td><td className="p-3">{item.removedAt ? 'Removed' : 'Active · Editor'}<label className="block mt-2"><span className="sr-only">Designation for {item.name}</span><select disabled={busy || !!item.removedAt} value={item.designation || 'Editor'} onChange={e => void changeDesignation(item, e.target.value)} className="border rounded-lg p-2"><option>Reporter</option><option>Editor</option><option>Sub Editor</option></select></label></td><td className="p-3">{new Date(item.createdAt).toLocaleDateString()}</td><td className="p-3">{!item.removedAt && <div className="space-y-3"><label className="block text-brand-navy font-semibold">{item.avatar ? 'Change photo' : 'Add photo'}<input aria-label={`Photo for ${item.name}`} disabled={busy} type="file" accept="image/jpeg,image/png,image/webp" className="block mt-1 text-xs max-w-52" onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; void uploadPhoto(file, item); }} /></label><button disabled={busy} onClick={() => setRemoving(item)} className="text-red-700 font-semibold disabled:opacity-50" aria-label={`Remove ${item.name}`}>Remove access</button></div>}</td></tr>)}
+          {visible.map(item => <tr key={item.id} className="border-b"><td className="p-3"><div className="flex items-center gap-3"><AuthorAvatar author={{ name: item.name, avatar: item.avatar || '/brand/sunrise-news-logo.jpg', avatarFit: item.avatar ? 'cover' : 'contain' }} className="h-12 w-12 border" /><div><p className="font-bold">{item.name}</p><p className="text-slate-500">{item.email}</p></div></div></td><td className="p-3">{item.removedAt ? 'Removed' : 'Active · Editor'}<label className="block mt-2"><span className="sr-only">Designation for {item.name}</span><select disabled={busy || !!item.removedAt} value={item.designation || 'Editor'} onChange={e => void changeDesignation(item, e.target.value)} className="border rounded-lg p-2"><option>Reporter</option><option>Editor</option><option>Sub Editor</option></select></label></td><td className="p-3">{new Date(item.createdAt).toLocaleDateString()}</td><td className="p-3">{!item.removedAt && <div className="space-y-3"><label className="block text-brand-navy font-semibold">{item.avatar ? 'Change photo' : 'Add photo'}<input aria-label={`Photo for ${item.name}`} disabled={busy} type="file" accept="image/jpeg,image/png,image/webp" className="block mt-1 text-xs max-w-52" onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; void uploadPhoto(file, item); }} /></label><button type="button" disabled={busy} onClick={() => openPasswordReset(item)} className="block text-brand-navy font-semibold disabled:opacity-50" aria-label={`Reset password for ${item.name}`}>Reset password</button><button disabled={busy} onClick={() => { closePasswordReset(); setRemoving(item); }} className="text-red-700 font-semibold disabled:opacity-50" aria-label={`Remove ${item.name}`}>Remove access</button></div>}</td></tr>)}
           {!visible.length && <tr><td colSpan={4} className="p-6 text-center text-slate-500">{employees.length ? 'No matching employees.' : 'No employees enrolled yet.'}</td></tr>}
         </tbody></table></div>
       </section>
+      {resetting && <section aria-labelledby="employee-reset-title" className="border border-slate-200 rounded-xl bg-white p-5 space-y-3">
+        <h2 id="employee-reset-title" className="font-bold">Reset password for {resetting.name}</h2>
+        <p className="text-sm text-slate-600">{resetting.email} · Their photo, designation, author profile and articles stay unchanged. Only this employee's previous sessions will be revoked.</p>
+        <form onSubmit={submitPasswordReset} className="space-y-3">
+          <label className="block text-sm font-semibold">New employee password<input ref={resetPasswordInput} type="password" autoComplete="new-password" required minLength={12} maxLength={1024} disabled={busy} value={resetPassword} onChange={event => setResetPassword(event.target.value)} className="block w-full max-w-md border rounded-lg p-3 mt-1"/><span className="block text-xs font-normal text-slate-500 mt-1">At least 12 characters.</span></label>
+          <label className="block text-sm font-semibold">Confirm new employee password<input type="password" autoComplete="new-password" required minLength={12} maxLength={1024} disabled={busy} value={confirmResetPassword} onChange={event => setConfirmResetPassword(event.target.value)} className="block w-full max-w-md border rounded-lg p-3 mt-1"/></label>
+          <div className="flex flex-wrap gap-3"><button type="submit" disabled={busy} className="bg-brand-orange text-white font-bold rounded-lg px-4 py-2 disabled:opacity-50">{busy ? 'Saving…' : 'Set employee password'}</button><button type="button" disabled={busy} onClick={closePasswordReset} className="border rounded-lg px-4 py-2 disabled:opacity-50">Cancel</button></div>
+        </form>
+      </section>}
       {removing && <section role="alertdialog" aria-labelledby="remove-title" aria-describedby="remove-description" className="border border-red-200 rounded-xl bg-red-50 p-5 space-y-3"><h2 id="remove-title" className="font-bold">Remove {removing.name}'s access?</h2><p id="remove-description">{removing.email} will be unable to sign in and existing sessions will be revoked. Their articles and audit history will be retained.</p><div className="flex gap-3"><button disabled={busy} onClick={remove} className="bg-red-700 text-white rounded-lg px-4 py-2 disabled:opacity-50">Confirm removal</button><button disabled={busy} onClick={() => setRemoving(null)} className="border rounded-lg px-4 py-2">Cancel</button></div></section>}
     </>}
   </div>;

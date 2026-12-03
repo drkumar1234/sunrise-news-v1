@@ -59,6 +59,20 @@ export async function enrollEmployee(name: string, email: string, password: stri
     return publicEmployee(employee);
   });
 }
+/** Change only this active account's credential, retaining identity and public byline data. */
+export async function resetEmployeePassword(id: string, password: string) {
+  if (password.length < 12 || password.length > 1024 || !password.trim()) throw new ApiError(400, 'Use a password between 12 and 1024 characters.');
+  const salt = randomBytes(32).toString('hex');
+  const passwordHash = (await derive(password, salt, 64) as Buffer).toString('hex');
+  return mutateJSON('sunrise-auth', 'employees-v1', empty, data => {
+    const employee = data.employees.find(item => item.id === id && !item.removedAt);
+    if (!employee) throw new ApiError(404, 'Active employee not found.');
+    employee.salt = salt;
+    employee.passwordHash = passwordHash;
+    return publicEmployee(employee);
+  });
+}
+
 export async function removeEmployee(id: string) {
   return mutateJSON('sunrise-auth', 'employees-v1', empty, data => {
     const employee = data.employees.find(item => item.id === id);

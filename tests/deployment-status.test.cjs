@@ -1,0 +1,62 @@
+require('./helpers/register-server-ts.cjs');
+const Module = require('node:module'), path = require('node:path');
+const load = Module._load;
+Module._load = function (request, parent, main) { return load.call(this, request.startsWith('@/') ? path.join(process.cwd(), 'src', request.slice(2)) : request, parent, main); };
+const { test, beforeEach, afterEach } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const auth = require('../src/lib/auth.ts');
+const storage = require('../src/lib/storage.ts');
+const endpoint = require('../src/app/api/admin/deployment-status/route.ts');
+const { enrollEmployee } = require('../src/lib/employees.ts');
+let saved, directory;
+const keys = ['SUNRISE_STORAGE', 'SUNRISE_DATA_DIR', 'ADMIN_EMAIL', 'ADMIN_PASSWORD', 'ADMIN_RECOVERY_CODE_HASHES', 'RESEND_API_KEY', 'RECOVERY_FROM_EMAIL', 'RECOVERY_SITE_URL', 'URL', 'SITE_URL', 'NEXT_PUBLIC_SITE_URL', 'SESSION_SECRET', 'COMMIT_REF', 'SUNRISE_RELEASE_COMMIT'];
+beforeEach(async () => {
+  saved = Object.fromEntries(keys.map(key => [key, process.env[key]]));
+  await fs.mkdir('work', { recursive: true });
+  directory = await fs.mkdtemp(path.resolve('work/deployment-test-'));
+  for (const key of keys) delete process.env[key];
+  process.env.SUNRISE_DATA_DIR = directory; process.env.SUNRISE_STORAGE = 'local';
+  process.env.ADMIN_EMAIL = 'private-owner@example.test'; process.env.ADMIN_PASSWORD = 'PrivateBootstrap-only-for-tests';
+  process.env.RECOVERY_SITE_URL = 'https://sunrise-news-v1.netlify.app';
+});
+afterEach(async () => {
+  for (const [key, value] of Object.entries(saved)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; }
+  assert.ok(directory.startsWith(path.resolve('work') + path.sep));
+  await fs.rm(directory, { recursive: true, force: true });
+});
+const request = cookie => new Request('https://sunrise-news-v1.netlify.app/api/admin/deployment-status', { headers: cookie ? { cookie } : {} });
+test('deployment diagnostics require owner access and do not initialize newsroom records', async () => {
+  assert.equal((await endpoint.GET(request())).status, 401);
+  const token = await auth.createSession();
+  const response = await endpoint.GET(request('sunrise_admin=' + token));
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).dataStatus, null);
+  assert.equal(await storage.readJSON('sunrise-cms', 'database-v1', () => null), null);
+  const employee = await enrollEmployee('Test editor', 'editor@example.test', 'PrivateEditorPassword-only-tests');
+  const employeeToken = await auth.createSession(Date.now(), { id: employee.id, name: employee.name, role: 'editor' });
+  assert.equal((await endpoint.GET(request('sunrise_admin=' + employeeToken))).status, 403);
+});
+test('diagnostics return only origin/backend/config flags and raw database counts/hashes', async () => {
+  process.env.RESEND_API_KEY = 'PRIVATE_API_KEY_MUST_NOT_APPEAR';
+  process.env.RECOVERY_FROM_EMAIL = 'private-sender@example.test';
+  process.env.ADMIN_RECOVERY_CODE_HASHES = JSON.stringify(['a'.repeat(64)]);
+  process.env.COMMIT_REF = 'b'.repeat(40);
+  const database = { articles: [{ id: 'PRIVATE ARTICLE' }], revisions: [], epapers: [{}], subscribers: [{ email: 'private-subscriber@example.test' }] };
+  const registry = { employees: [{ passwordHash: 'PRIVATE HASH' }] };
+  await storage.mutateJSON('sunrise-cms', 'database-v1', () => database, () => undefined);
+  await storage.mutateJSON('sunrise-auth', 'employees-v1', () => registry, () => undefined);
+  const token = await auth.createSession();
+  const response = await endpoint.GET(request('sunrise_admin=' + token));
+  assert.equal(response.status, 200); const result = await response.json();
+  assert.equal(result.requestOrigin, 'https://sunrise-news-v1.netlify.app');
+  assert.equal(result.recoveryOrigin, result.requestOrigin);
+  assert.equal(result.backend, 'local');
+  assert.deepEqual(result.configured, { owner: true, backupCodes: true, recoveryEmail: true });
+  assert.equal(result.releaseCommit, 'b'.repeat(40));
+  assert.deepEqual(result.dataStatus.counts, { articles: 1, revisions: 0, epapers: 1, subscribers: 1, employees: 1 });
+  assert.match(result.dataStatus.databaseHash, /^[a-f0-9]{64}$/);
+  const output = JSON.stringify(result);
+  for (const secret of ['PRIVATE', process.env.ADMIN_EMAIL, process.env.ADMIN_PASSWORD, process.env.RESEND_API_KEY, process.env.RECOVERY_FROM_EMAIL, token, 'private-subscriber@example.test']) assert.ok(!output.includes(secret));
+  assert.deepEqual(await storage.readJSON('sunrise-cms', 'database-v1', () => null), database);
+});
