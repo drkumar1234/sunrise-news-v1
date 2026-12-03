@@ -40,24 +40,24 @@ export default async function AdminDashboardPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {user.role === 'super_admin' && <Link
+          {user.role === 'super_admin' && <Link prefetch={false}
             href="/admin/employees"
             className="px-4 py-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-900 rounded-xl text-xs font-bold flex items-center gap-1.5"
           >
             <Users className="w-4 h-4" />
             <span>Manage Employees</span>
           </Link>}
-          <Link href="/admin/epapers/generate" className="px-4 py-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-900 rounded-xl text-xs font-bold flex items-center gap-1.5">
+          <Link prefetch={false} href="/admin/epapers/generate" className="px-4 py-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-900 rounded-xl text-xs font-bold flex items-center gap-1.5">
             <FileText className="w-4 h-4" /><span>Generate E-Paper</span>
           </Link>
-          <Link
+          <Link prefetch={false}
             href="/admin/articles/editor"
             className="px-4 py-2 bg-brand-orange hover:bg-brand-orange-dark text-white rounded-xl text-xs font-bold transition-colors shadow flex items-center gap-1.5"
           >
             <Plus className="w-4 h-4" />
             <span>Write New Story</span>
           </Link>
-          <Link
+          <Link prefetch={false}
             href="/admin/ticker"
             className="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition-colors shadow flex items-center gap-1.5"
           >
@@ -84,14 +84,14 @@ export default async function AdminDashboardPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
-          <Link
+          <Link prefetch={false}
             href="/admin/articles/editor"
             className="px-5 py-3 bg-[#990000] hover:bg-[#800000] text-white rounded-xl text-xs font-bold transition-all shadow-lg flex items-center justify-center gap-2 flex-1 md:flex-initial active:scale-95 border border-red-600"
           >
             <FileText className="w-4 h-4" />
             <span>Upload Word / PDF File</span>
           </Link>
-          <Link
+          <Link prefetch={false}
             href="/admin/articles/editor"
             className="px-5 py-3 bg-white hover:bg-slate-100 text-slate-900 rounded-xl text-xs font-bold transition-all shadow-md flex items-center justify-center gap-2 flex-1 md:flex-initial active:scale-95"
           >
@@ -179,7 +179,7 @@ export default async function AdminDashboardPage() {
               <FileText className="w-4 h-4 text-brand-orange" />
               <span>Recent Editorial Submissions</span>
             </h2>
-            <Link
+            <Link prefetch={false}
               href="/admin/articles"
               className="text-xs font-bold text-brand-orange hover:underline flex items-center gap-1"
             >
@@ -208,7 +208,7 @@ export default async function AdminDashboardPage() {
                 </div>
 
                 <div className="flex items-center gap-2 flex-shrink-0">
-                  <Link
+                  <Link prefetch={false}
                     href={`/admin/articles/editor?id=${art.id}`}
                     className="px-3 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg transition-colors"
                   >
@@ -227,7 +227,7 @@ export default async function AdminDashboardPage() {
               <HistoryIcon className="w-4 h-4 text-brand-navy" />
               <span>Audit Trail</span>
             </h2>
-            <Link
+            <Link prefetch={false}
               href="/admin/audit-logs"
               className="text-xs font-bold text-slate-500 hover:text-slate-800"
             >

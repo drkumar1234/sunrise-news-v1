@@ -9,7 +9,7 @@ import {
   LogOut, ExternalLink, ShieldAlert, ShieldCheck, Menu, X
 } from 'lucide-react';
 import { Logo } from '@/components/brand/Logo';
-import { adminRequest } from '@/lib/admin-client';
+import { adminRequest, AdminRequestError } from '@/lib/admin-client';
 
 export default function AdminLayout({
   children,
@@ -21,14 +21,20 @@ export default function AdminLayout({
   const [user, setUser] = useState<{ id: string; role: string; name: string } | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [sessionError, setSessionError] = useState('');
+  const [sessionRetry, setSessionRetry] = useState(0);
 
   useEffect(() => {
     if (pathname === '/admin/login') { setUser(null); return; }
     let active = true;
+    setSessionError('');
     adminRequest('/api/auth/session').then(data => { if (active) setUser(data.user); })
-      .catch(() => { if (active) { setUser(null); router.replace('/admin/login'); } });
+      .catch(error => {
+        if (!active) return;
+        if (error instanceof AdminRequestError && error.status === 401) { setUser(null); router.replace('/admin/login'); }
+        else setSessionError('The newsroom server is temporarily unavailable. Your sign-in has not been changed. Please retry.');
+      });
     return () => { active = false; };
-  }, [pathname, router]);
+  }, [pathname, router, sessionRetry]);
 
   // If on login page, render children directly without dashboard chrome
   if (pathname === '/admin/login') {
@@ -44,13 +50,14 @@ export default function AdminLayout({
     } catch (error) { setSessionError(error instanceof Error ? error.message : 'Sign out failed. Please retry.'); }
   };
 
-  if (!user) return <div className="min-h-screen flex items-center justify-center text-slate-600">Checking newsroom session…</div>;
+  if (!user) return <div className="min-h-screen flex flex-col gap-4 items-center justify-center text-slate-600 p-6 text-center">{sessionError ? <><p role="alert">{sessionError}</p><button type="button" onClick={() => setSessionRetry(value => value + 1)} className="bg-brand-orange text-white px-5 py-3 rounded-xl font-bold">Retry connection</button></> : 'Checking newsroom session…'}</div>;
 
   const navItems = [
     { label: 'Dashboard', href: '/admin', icon: LayoutDashboard },
     ...(user.role === 'super_admin' ? [{ label: 'Employees', href: '/admin/employees', icon: Users }] : []),
     { label: 'All Articles', href: '/admin/articles', icon: FileText },
     { label: 'Write Story', href: '/admin/articles/editor', icon: PlusCircle, highlight: true },
+    { label: 'Generate E-Paper', href: '/admin/epapers/generate', icon: FileText },
     { label: 'E-paper Daily PDF', href: '/admin/epapers', icon: FileText },
     { label: 'Categories', href: '/admin/categories', icon: FolderTree },
     { label: 'Tags & Canonical', href: '/admin/tags', icon: Tags },
@@ -100,7 +107,7 @@ export default function AdminLayout({
               const Icon = item.icon;
               const isActive = pathname === item.href;
               return (
-                <Link
+                <Link prefetch={false}
                   key={item.href}
                   href={item.href}
                   aria-current={isActive ? 'page' : undefined}
@@ -136,7 +143,7 @@ export default function AdminLayout({
           </div>
 
           <div className="flex items-center justify-between pt-2 px-1 text-xs">
-            <Link
+            <Link prefetch={false}
               href="/en"
               target="_blank"
               className="text-slate-400 hover:text-white flex items-center gap-1 text-[11px]"
@@ -169,7 +176,7 @@ export default function AdminLayout({
           </div>
 
           <div className="flex items-center gap-3">
-            <Link
+            <Link prefetch={false}
               href="/admin/articles/editor"
               className="px-3 py-1.5 rounded-lg bg-brand-orange hover:bg-brand-orange-dark text-white text-xs font-bold flex items-center gap-1.5 shadow-sm"
             >
