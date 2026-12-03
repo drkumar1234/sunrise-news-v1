@@ -60,10 +60,14 @@ export async function openReadableStoryPdf(story: ReadableStory): Promise<void> 
   await view.document.fonts.ready;
   await new Promise<void>(resolve => view.requestAnimationFrame(() => view.requestAnimationFrame(() => resolve())));
   const pageStyle = view.document.createElement('style');
-  pageStyle.textContent = `@page{size:210mm ${singlePageHeightMm(main.getBoundingClientRect().height)}mm;margin:12mm 12mm 8mm}`;
   view.document.head.appendChild(pageStyle);
+  const updatePageSize = () => {
+    pageStyle.textContent = `@page{size:210mm ${singlePageHeightMm(main.getBoundingClientRect().height)}mm;margin:12mm 12mm 8mm}@media print{main.readable-story{width:186mm!important}}`;
+  };
+  updatePageSize();
+  view.addEventListener('beforeprint', updatePageSize);
   const button = view.document.getElementById('save-sharp-pdf') as HTMLButtonElement;
   button.disabled = false;
-  button.onclick = () => view.print();
+  button.onclick = () => { updatePageSize(); view.print(); };
   view.document.getElementById('export-ready')!.textContent = 'Ready: one continuous page, sharp text, no ads. Save as PDF using the document’s custom page size.';
 }
