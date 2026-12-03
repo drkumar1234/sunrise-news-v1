@@ -2,6 +2,7 @@ import 'server-only';
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { consumeRateLimit, readJSON, mutateJSON, StorageConflictError, usesNetlifyStorage } from './storage';
+import { ownerPasswordRecord, verifyOwnerPassword } from './owner-credentials';
 import { authenticateEmployee, employeeRecords } from './employees';
 
 export type AdminUser = { id: string; name: string; role: 'super_admin' | 'editor' };
@@ -47,7 +48,8 @@ async function configuration() {
   if (!email || !password || password.length < 12) {
     throw new ApiError(503, 'Administrator sign-in is not configured. Contact the site owner.');
   }
-  return { email, password, secret: await signingSecret() };
+  const record = await ownerPasswordRecord(email, password);
+  return { email, password: record ? record.salt + ':' + record.hash : password, record, secret: await signingSecret() };
 }
 
 function equal(a: string, b: string) {
@@ -142,8 +144,11 @@ export async function authenticate(request: Request, email: string, password: st
     throw new ApiError(429, 'Too many sign-in attempts. Please try again later.');
   }
   const emailMatches = equal(email.trim().toLowerCase(), config.email);
-  const passwordMatches = equal(password, config.password);
-  if (emailMatches && passwordMatches) return owner();
+  if (emailMatches) {
+    const passwordMatches = config.record ? await verifyOwnerPassword(password, config.record) : equal(password, config.password);
+    if (passwordMatches) return owner();
+    throw new ApiError(401, 'Email or password is incorrect.');
+  }
   const employee = await authenticateEmployee(email, password);
   if (!employee || emailMatches) throw new ApiError(401, 'Email or password is incorrect.');
   return { id: employee.id, name: employee.name, role: employee.role } satisfies AdminUser;

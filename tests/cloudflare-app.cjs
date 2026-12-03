@@ -14,7 +14,8 @@ test('built Cloudflare CMS supports owner navigation, employee revocation and pe
   delete config.services;
   config.main = path.resolve(config.main);
   config.assets.directory = path.resolve(config.assets.directory);
-  config.vars = { SUNRISE_STORAGE: 'cloudflare', ADMIN_EMAIL: 'owner@example.test', ADMIN_PASSWORD: 'RuntimeTestOnly-2026!' };
+  const recoveryCode = 'RuntimeRecoveryCode-test-only-long-enough';
+  config.vars = { ADMIN_RECOVERY_CODE_HASHES: JSON.stringify([require('node:crypto').createHash('sha256').update(recoveryCode).digest('hex')]), SUNRISE_STORAGE: 'cloudflare', ADMIN_EMAIL: 'owner@example.test', ADMIN_PASSWORD: 'RuntimeTestOnly-2026!' };
   const configPath = path.join(directory, 'wrangler.json');
   await fs.writeFile(configPath, JSON.stringify(config));
   const server = spawn(process.execPath, ['node_modules/wrangler/bin/wrangler.js', 'dev', '--local', '--config', configPath, '--port', '8790', '--persist-to', path.join(directory, 'storage')], { stdio: ['ignore', 'pipe', 'pipe'] });
@@ -88,6 +89,14 @@ test('built Cloudflare CMS supports owner navigation, employee revocation and pe
     const destinationBackup = await (await request('/api/admin/migration?backup=' + result.backupId, 'GET', undefined, cookie)).json();
     assert.notEqual(destinationBackup.backup.database.articles[0].headline, 'Imported newsroom headline');
     assert.equal((await (await request('/api/admin/migration?export=1', 'GET', undefined, cookie)).json()).database.articles[0].headline, 'Imported newsroom headline');
+    const recoveryPage = await request('/admin/forgot-password');
+    assert.equal(recoveryPage.status, 200);
+    assert.match(await recoveryPage.text(), /Reset owner password/);
+    const changed = await request('/api/auth/reset-password','POST',{email:config.vars.ADMIN_EMAIL,code:recoveryCode,password:'NewRuntimeOwnerPassword-2026!',confirmPassword:'NewRuntimeOwnerPassword-2026!'});
+    assert.equal(changed.status,200,await changed.clone().text());
+    assert.equal((await request('/api/auth/session','GET',undefined,cookie)).status,401);
+    const newLogin = await request('/api/auth/login','POST',{email:config.vars.ADMIN_EMAIL,password:'NewRuntimeOwnerPassword-2026!'});
+    assert.equal(newLogin.status,200,await newLogin.clone().text());
   } catch (error) {
     process.stderr.write(output);
     throw error;
