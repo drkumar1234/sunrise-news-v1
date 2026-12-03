@@ -82,25 +82,28 @@ export async function verifySession(token: string, now = Date.now()): Promise<Ad
   if (parts.length !== 2 || !/^[A-Za-z0-9_-]+$/.test(parts[0])) return null;
   const expected = createHmac('sha256', secret).update(parts[0]).digest('base64url');
   if (!equal(parts[1], expected)) return null;
-  try {
-    const claims = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8'));
-    const seconds = Math.floor(now / 1000);
-    if (!Number.isInteger(claims.exp) || !Number.isInteger(claims.iat)
-      || claims.exp <= seconds || claims.iat > seconds + 30 || claims.exp - claims.iat !== SESSION_SECONDS
-      ) return null;
-    if (claims.sub === 'site-owner') return equal(String(claims.version), credentialVersion(email, password, secret)) ? owner() : null;
-    const employee = (await employeeRecords()).find(item => item.id === claims.sub && !item.removedAt);
-    if (!employee || !equal(String(claims.version), credentialVersion(employee.email, employee.passwordHash, secret))) return null;
-    return { id: employee.id, name: employee.name, role: employee.role };
-  } catch { return null; }
+  let claims: unknown;
+  try { claims = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8')); }
+  catch { return null; }
+  if (!claims || typeof claims !== 'object' || Array.isArray(claims)) return null;
+  const { exp, iat, sub, version } = claims as Record<string, unknown>;
+  const seconds = Math.floor(now / 1000);
+  if (typeof exp !== 'number' || typeof iat !== 'number' || typeof sub !== 'string' || typeof version !== 'string'
+    || !Number.isInteger(exp) || !Number.isInteger(iat) || exp <= seconds || iat > seconds + 30
+    || exp - iat !== SESSION_SECONDS) return null;
+  if (sub === 'site-owner') return equal(version, credentialVersion(email, password, secret)) ? owner() : null;
+  // Storage/configuration failures must propagate as retriable server errors.
+  // They do not prove that a correctly signed session is invalid.
+  const employee = (await employeeRecords()).find(item => item.id === sub && !item.removedAt);
+  if (!employee || !equal(version, credentialVersion(employee.email, employee.passwordHash, secret))) return null;
+  return { id: employee.id, name: employee.name, role: employee.role };
 }
 
 export async function getSession(request: Request): Promise<AdminUser | null> {
   const cookie = request.headers.get('cookie')?.split(';').map(part => part.trim())
     .find(part => part.startsWith(`${SESSION_COOKIE}=`));
   if (!cookie) return null;
-  try { return await verifySession(cookie.slice(SESSION_COOKIE.length + 1)); }
-  catch { return null; }
+  return verifySession(cookie.slice(SESSION_COOKIE.length + 1));
 }
 
 export function requireSameOrigin(request: Request) {
@@ -131,13 +134,17 @@ export async function requireOwner(request: Request) {
   return user;
 }
 
+/** Use only the client-address header supplied by the configured hosting edge. */
+export function authClientAddress(request: Request): string {
+  if (process.env.SUNRISE_STORAGE === 'cloudflare') return request.headers.get('cf-connecting-ip') || 'unknown';
+  if (usesNetlifyStorage()) return request.headers.get('x-nf-client-connection-ip') || 'unknown';
+  return 'local';
+}
+
 export async function authenticate(request: Request, email: string, password: string) {
   requireSameOrigin(request);
   const config = await configuration();
-  // Netlify supplies this header at its edge. Unknown clients share a bucket.
-  const address = process.env.SUNRISE_STORAGE === 'cloudflare'
-    ? (request.headers.get('cf-connecting-ip') || 'unknown')
-    : usesNetlifyStorage() ? (request.headers.get('x-nf-client-connection-ip') || 'unknown') : 'local';
+  const address = authClientAddress(request);
   const key = createHmac('sha256', config.secret).update(address).digest('hex');
   if (!(await consumeRateLimit(`login-ip-${key}`, 8, 15 * 60_000))
     || !(await consumeRateLimit('login-global', 60, 60 * 60_000))) {
