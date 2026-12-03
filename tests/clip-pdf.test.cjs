@@ -46,7 +46,29 @@ test('300-DPI PNG metadata retains the original pixel data', () => {
 test('readable PDF markup uses story text without site chrome, private fields or executable markup', () => {
   const {readableStoryHtml}=require('../src/lib/readable-story-pdf.ts');
   const html=readableStoryHtml({headline:'తెలుగు వార్తలు <script>bad()</script>',summary:'సారాంశం',body:'## విషయం\nపూర్తి వార్త **స్పష్టంగా**',authorName:'Reporter',date:'1 December',image:'javascript:alert(1)',lang:'te',article:{internalNotes:'DO NOT PUBLISH'}},['https://example.test/style.css'],'https://example.test');
-  assert.ok(html.includes('పూర్తి వార్త'));assert.ok(html.includes('font-size:22px'));assert.ok(html.includes('<strong'));
+  assert.ok(html.includes('పూర్తి వార్త'));assert.ok(html.includes('font-size:19px'));assert.ok(html.includes('<strong'));
   assert.ok(!html.includes('<script>'));assert.ok(!html.includes('javascript:'));assert.ok(!html.includes('DO NOT PUBLISH'));
   assert.ok(!html.includes('<aside'));assert.ok(!html.includes('reader-tools'));assert.ok(html.includes('Save as PDF / Print'));
+});
+
+
+test('mobile image exports fit a 16-megapixel canvas without lowering short-story UHD output', () => {
+  const ratio=clipPixelRatio(768,2800,3840,100,16000000);
+  assert.ok(768*2800*ratio*ratio<=16000001);
+  assert.equal(clipPixelRatio(768,700,3840,100,16000000)*768,3840);
+  assert.throws(()=>clipPixelRatio(768,700,3840,100,0));
+});
+
+test('clip font embedding fetches only selected local fonts and reuses downloads', async () => {
+  const {clipFontCss}=require('../src/lib/clip-fonts.ts');
+  const originalFetch=global.fetch, originalReader=global.FileReader, requests=[];
+  global.fetch=async url=>{requests.push(url);return new Response(new Uint8Array([0,1,2]));};
+  global.FileReader=class {readAsDataURL(){this.result='data:font/ttf;base64,AAEC';queueMicrotask(()=>this.onload());}};
+  try {
+    const [first,second]=await Promise.all([clipFontCss(['Story Noto Serif Telugu']),clipFontCss(['Story Noto Serif Telugu'])]);
+    assert.equal(first,second);assert.equal(requests.length,2);
+    assert.deepEqual(requests.sort(),['/fonts/story/noto-sans.ttf','/fonts/story/noto-serif.ttf']);
+    assert.ok(first.includes('data:font/ttf;base64,AAEC'));
+    assert.ok(!first.includes('googleapis'));
+  } finally {global.fetch=originalFetch;global.FileReader=originalReader;}
 });
