@@ -24,7 +24,7 @@ export default function AdminLayout({
   const [sessionRetry, setSessionRetry] = useState(0);
 
   useEffect(() => {
-    if (pathname === '/admin/login') { setUser(null); return; }
+    if (['/admin/login', '/admin/forgot-password'].includes(pathname)) { setUser(null); return; }
     let active = true;
     setSessionError('');
     adminRequest('/api/auth/session').then(data => { if (active) setUser(data.user); })
@@ -37,7 +37,7 @@ export default function AdminLayout({
   }, [pathname, router, sessionRetry]);
 
   // If on login page, render children directly without dashboard chrome
-  if (pathname === '/admin/login') {
+  if (['/admin/login', '/admin/forgot-password'].includes(pathname)) {
     return <>{children}</>;
   }
 

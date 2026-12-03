@@ -45,6 +45,7 @@ export default function AdminLoginPage() {
             <label htmlFor="password" className="block text-sm font-semibold mb-1">Password</label>
             <input id="password" name="password" type="password" autoComplete="current-password" required maxLength={1024} value={password} onChange={e => setPassword(e.target.value)} className="w-full border border-slate-300 rounded-xl p-3" />
           </div>
+          <Link href="/admin/forgot-password" prefetch={false} className="block text-right text-sm font-semibold text-brand-orange underline">Forgot password?</Link>
           {error && <p role="alert" className="p-3 rounded-lg bg-red-50 text-red-800 text-sm">{error}</p>}
           <button disabled={loading} className="w-full rounded-xl bg-brand-navy text-white font-bold p-3 flex justify-center items-center gap-2 disabled:opacity-50">
             {loading ? 'Signing in…' : 'Sign in'} <ArrowRight className="w-4 h-4" />
