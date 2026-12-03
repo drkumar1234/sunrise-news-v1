@@ -1,7 +1,8 @@
 /** Target output width; very long clips are bounded to protect browser memory. */
-export function clipPixelRatio(width: number, height: number, targetWidth=3840, cropWidth=100): number {
+export function clipPixelRatio(width: number, height: number, targetWidth=3840, cropWidth=100, maxPixels=64000000): number {
   if (!Number.isFinite(width) || !Number.isFinite(height) || width<=0 || height<=0 || ![2480,3840].includes(targetWidth)) throw new Error('Invalid clipping dimensions.');
-  return Math.min(Math.max(2,targetWidth/(width*cropWidth/100)),Math.sqrt(64000000/(width*height)),16000/Math.max(width,height));
+  if (!Number.isFinite(maxPixels) || maxPixels<=0) throw new Error('Invalid pixel budget.');
+  return Math.min(Math.max(2,targetWidth/(width*cropWidth/100)),Math.sqrt(maxPixels/(width*height)),16000/Math.max(width,height));
 }
 /** Write real 300-DPI PNG pHYs metadata, without resampling or changing image pixels. */
 export function pngAt300Dpi(png: Uint8Array): Uint8Array {
