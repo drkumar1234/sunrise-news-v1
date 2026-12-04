@@ -17,7 +17,7 @@ test('E-Paper PDF keeps exact large-format size, embedded fonts, and full story 
   const assets={logo:new Uint8Array(await readFile('public/brand/epaper-masthead.jpg')),bodyFont:new Uint8Array(await readFile('public/fonts/story/noto-sans.ttf')),headingFont:new Uint8Array(await readFile('public/fonts/story/ramabhadra.ttf')),images:{}};
   const stories=Array.from({length:60},(_,i)=>({id:String(i),title:'తెలుగు వార్తలు '+i,summary:'సన్‌రైజ్ న్యూస్',body:('పూర్తి వార్త ప్రజలకు అందుబాటులో ఉంటుంది. తెలుగు అక్షరాలు స్పష్టంగా కనిపిస్తాయి.\n').repeat(12)+' END-STORY-'+i,author:'Reporter',category:'ఆంధ్రప్రదేశ్',location:'అమరావతి',image:'',imageCaption:''}));
   const result=await createEpaperPdf(stories,'2026-12-03','te',assets);
-  const document=await PDFDocument.load(result.bytes);assert.ok(result.pages>1);assert.ok(result.pages<=4);assert.equal(document.getPageCount(),result.pages);
+  const document=await PDFDocument.load(result.bytes);assert.equal(result.pages,4);assert.equal(result.usedColumns,16);assert.ok(result.lastColumnFill>.8,'The final column must be substantially filled, not mostly blank');assert.equal(document.getPageCount(),result.pages);
   for(const page of document.getPages()){
     const unit=page.node.get(PDFName.of('UserUnit')).asNumber();
     assert.ok(Math.abs(page.getWidth()*unit*25.4/72-3200)<.01);
