@@ -1,7 +1,7 @@
 import { PDFDocument, PDFOperator, PDFOperatorNames, PDFName, PDFNumber, PDFHexString, rgb, PrintScaling, beginText, endText, setFontAndSize, setTextMatrix, showText, setFillingRgbColor, setStrokingRgbColor, pushGraphicsState, popGraphicsState, setLineWidth, setTextRenderingMode, TextRenderingMode, type PDFPage, type PDFFont } from 'pdf-lib';
 import * as fontkit from 'fontkit';
 import type { Font } from 'fontkit';
-import { EPAPER_SHEET, editionFontIds, type EpaperStory } from './epaper-generator';
+import { EPAPER_SHEET, EPAPER_LIMITS, editionFontIds, type EpaperStory } from './epaper-generator';
 import { STORY_FONTS, type TextDesign } from './story-typography';
 import { validHeadlineStyle } from './headline-style';
 import { editionBodyBlocks, editionInlineRuns, type EditionRun } from './epaper-rich-text';
@@ -15,8 +15,8 @@ const baseStyle=(font:string,size:number,lineHeight:number):Style=>({font,size,l
 /** Editor font sizes are scaled uniformly for newspaper columns; relative design is retained. */
 export const EDITION_DESIGN_SCALE=.5;
 export async function createEpaperPdf(stories:EpaperStory[],date:string,language:'te'|'en',assets:EpaperAssets,onProgress?:(done:number,total:number)=>void):Promise<{bytes:Uint8Array;pages:number;warnings:string[]}> {
-  if(stories.length<10||stories.length>15||new Set(stories.map(story=>story.id)).size!==stories.length)throw new Error('Select 10 to 15 different stories.');
-  if(stories.reduce((sum,story)=>sum+story.body.length+story.title.length+story.summary.length,0)>250_000)throw new Error('This edition contains too much text for a safe browser export. Select shorter stories.');
+  if(stories.length<EPAPER_LIMITS.minStories||stories.length>EPAPER_LIMITS.maxStories||new Set(stories.map(story=>story.id)).size!==stories.length)throw new Error(`Select ${EPAPER_LIMITS.minStories} to ${EPAPER_LIMITS.maxStories} different stories.`);
+  if(stories.reduce((sum,story)=>sum+story.body.length+story.title.length+story.summary.length,0)>EPAPER_LIMITS.maxTextCharacters)throw new Error('This edition contains too much text for a safe browser export. Select shorter stories.');
   const document=await PDFDocument.create();document.registerFontkit(fontkit as unknown as Parameters<PDFDocument['registerFontkit']>[0]);
   const warnings=new Set<string>(),faces=new Map<string,Face>();
   async function embed(id:string,bytes:Uint8Array){faces.set(id,{pdf:await document.embedFont(bytes),font:fontkit.create(bytes as unknown as Buffer) as Font});}
