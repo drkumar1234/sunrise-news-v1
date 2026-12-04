@@ -15,9 +15,9 @@ test('E-Paper selection rejects duplicates, invalid counts and invalid dates',()
 });
 test('E-Paper PDF keeps exact large-format size, embedded fonts, and full story pagination',async()=>{
   const assets={logo:new Uint8Array(await readFile('public/brand/epaper-masthead.jpg')),bodyFont:new Uint8Array(await readFile('public/fonts/story/noto-sans.ttf')),headingFont:new Uint8Array(await readFile('public/fonts/story/ramabhadra.ttf')),images:{}};
-  const stories=Array.from({length:60},(_,i)=>({id:String(i),title:'తెలుగు వార్తలు '+i,summary:'సన్‌రైజ్ న్యూస్',body:('పూర్తి వార్త ప్రజలకు అందుబాటులో ఉంటుంది. తెలుగు అక్షరాలు స్పష్టంగా కనిపిస్తాయి.\n').repeat(8)+' END-STORY-'+i,author:'Reporter',category:'ఆంధ్రప్రదేశ్',location:'అమరావతి',image:'',imageCaption:''}));
+  const stories=Array.from({length:60},(_,i)=>({id:String(i),title:'తెలుగు వార్తలు '+i,summary:'సన్‌రైజ్ న్యూస్',body:('పూర్తి వార్త ప్రజలకు అందుబాటులో ఉంటుంది. తెలుగు అక్షరాలు స్పష్టంగా కనిపిస్తాయి.\n').repeat(12)+' END-STORY-'+i,author:'Reporter',category:'ఆంధ్రప్రదేశ్',location:'అమరావతి',image:'',imageCaption:''}));
   const result=await createEpaperPdf(stories,'2026-12-03','te',assets);
-  const document=await PDFDocument.load(result.bytes);assert.ok(result.pages>1);assert.equal(document.getPageCount(),result.pages);
+  const document=await PDFDocument.load(result.bytes);assert.ok(result.pages>1);assert.ok(result.pages<=4);assert.equal(document.getPageCount(),result.pages);
   for(const page of document.getPages()){
     const unit=page.node.get(PDFName.of('UserUnit')).asNumber();
     assert.ok(Math.abs(page.getWidth()*unit*25.4/72-3200)<.01);
@@ -66,4 +66,10 @@ test('E-Paper retains a single shape behind headline and summary with all text i
  const stories=Array.from({length:10},(_,i)=>({id:String(i),title:'Shaped headline '+i,summary:'Shaped summary '+i,body:'Complete body '+i,author:'Reporter',category:'News',location:'',image:'',imageCaption:'',typography:{headline:{...DEFAULT_TEXT_DESIGNS.headline,shape:'shape-02',color:'#ffffff'},summary:{...DEFAULT_TEXT_DESIGNS.summary,shape:'shape-01'}}}));
  const result=await createEpaperPdf(stories,'2026-12-04','en',assets);const {extractText}=await import('unpdf');const text=(await extractText(new Uint8Array(result.bytes),{mergePages:true})).text.replace(/\s/g,'');for(let i=0;i<10;i++){assert.ok(text.includes('Shapedheadline'+i));assert.ok(text.includes('Shapedsummary'+i));assert.ok(text.includes('Completebody'+i));}
  assert.ok(result.warnings.some(w=>w.includes('Shape backgrounds')));await assert.rejects(()=>createEpaperPdf(stories,'2026-12-04','en',{...assets,shapes:{}}),/selected shape/);
+});
+
+test('an edition that exceeds four readable pages fails instead of returning truncated news',async()=>{
+ const assets={logo:new Uint8Array(await readFile('public/brand/epaper-masthead.jpg')),bodyFont:new Uint8Array(await readFile('public/fonts/story/noto-sans.ttf')),headingFont:new Uint8Array(await readFile('public/fonts/story/ramabhadra.ttf')),images:{}};
+ const stories=Array.from({length:60},(_,i)=>({id:String(i),title:'Full story '+i,summary:'Summary',body:'Detailed reporting for every reader. '.repeat(400),author:'Reporter',category:'News',location:'',image:'',imageCaption:''}));
+ await assert.rejects(()=>createEpaperPdf(stories,'2026-12-04','en',assets),/cannot fit within four readable pages/);
 });
