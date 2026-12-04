@@ -4,7 +4,7 @@ import type { StoryTypography } from './story-typography';
 import type { HeadlineStyle } from './headline-style';
 import type { Article, Author, Category, Language } from '../types';
 
-export const EPAPER_LIMITS = { minStories:10, maxStories:60, maxTextCharacters:1_000_000 } as const;
+export const EPAPER_LIMITS = { minStories:10, maxStories:60, maxPages:4, maxTextCharacters:1_000_000 } as const;
 export const EPAPER_SHEET = { widthCm:320, heightCm:530, userUnit:10, dpi:300 } as const;
 export interface EpaperStory { id:string; title:string; summary:string; body:string; author:string; category:string; location:string; image:string; imageCaption:string; typography?:StoryTypography; headlineTeStyle?:HeadlineStyle; }
 export interface EpaperCandidate { id:string; headline:string; headlineTe?:string; category:string; date:string; }

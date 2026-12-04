@@ -57,7 +57,7 @@ export function EpaperGenerator({items}:{items:EpaperCandidate[]}){
         }));
       }
       signal.throwIfAborted();setProgress('Laying out the E-Paper in a background worker…');
-      const generated=await createEditionInWorker(stories,date,language,assets,signal,(done,total)=>{if(active.current)setProgress(`Arranging stories ${done} / ${total}…`);});
+      const generated=await createEditionInWorker(stories,date,language,assets,signal,(done,total)=>{if(active.current)setProgress(done?`Fitting four pages · story ${done} / ${total}…`:'Adjusting the four-page layout…');});
       if(!active.current)return;
       setWarnings([...generated.warnings,...missing]);
       const url=URL.createObjectURL(new Blob([new Uint8Array(generated.bytes)],{type:'application/pdf'}));
@@ -71,9 +71,9 @@ export function EpaperGenerator({items}:{items:EpaperCandidate[]}){
       <div className="grid sm:grid-cols-3 gap-4">
         <label className="text-sm font-semibold">Edition date<input aria-label="Edition date" type="date" value={date} disabled={busy} onChange={event=>{invalidate();setDate(event.target.value);}} className="block w-full border rounded-lg p-2.5 mt-2"/></label>
         <label className="text-sm font-semibold">Edition language<select aria-label="Edition language" value={language} disabled={busy} onChange={event=>{invalidate();setLanguage(event.target.value as 'te'|'en');}} className="block w-full border rounded-lg p-2.5 mt-2"><option value="te">తెలుగు</option><option value="en">English</option></select></label>
-        <div className="text-sm"><p className="font-semibold">Sheet size</p><p className="mt-2 font-bold">{EPAPER_SHEET.widthCm} cm × {EPAPER_SHEET.heightCm} cm</p><p className="text-xs text-slate-500 mt-1">3.2 m × 5.3 m · Vector text</p></div>
+        <div className="text-sm"><p className="font-semibold">Sheet size</p><p className="mt-2 font-bold">{EPAPER_SHEET.widthCm} cm × {EPAPER_SHEET.heightCm} cm</p><p className="text-xs text-slate-500 mt-1">3.2 m × 5.3 m · Vector text · Maximum 4 pages</p></div>
       </div>
-      <p className="text-xs text-slate-500">Saved fonts, colors, emphasis and alignment are retained, with text sizes scaled together for newspaper columns. Text stays clear when zoomed. Image quality depends on source pixels; 300-DPI image detail requires a suitable original. Oversized photos are bounded for mobile safety. Full stories continue onto additional sheets; every sheet includes the masthead and date.</p>
+      <p className="text-xs text-slate-500">Saved fonts, colors, emphasis and alignment are retained, with text sizes scaled together for newspaper columns. Text stays clear when zoomed. Image quality depends on source pixels; 300-DPI image detail requires a suitable original. Oversized photos are bounded for mobile safety. The complete edition is limited to four pages. Text and photos are resized together to fit; if the selection is too long to remain readable, choose fewer or shorter stories.</p>
     </section>
     <div className="grid lg:grid-cols-[minmax(0,1fr)_340px] gap-6 items-start">
       <section className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
