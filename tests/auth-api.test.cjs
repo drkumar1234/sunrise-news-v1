@@ -416,7 +416,7 @@ test('employee designations update public bylines without changing CMS permissio
 test('story design persists through save, public reads, partial edits and revision restore', async () => {
  const owner=await signedCookie();const current=await db.getAllData();
  const {DEFAULT_TEXT_DESIGNS}=require('../src/lib/story-typography.ts');
- const typography={headline:{...DEFAULT_TEXT_DESIGNS.headline,font:'suranna',color:'#990000'},body:{...DEFAULT_TEXT_DESIGNS.body,font:'mandali',size:21}};
+ const typography={headline:{...DEFAULT_TEXT_DESIGNS.headline,font:'suranna',color:'#990000',shape:'shape-07'},summary:{...DEFAULT_TEXT_DESIGNS.summary,shape:'shape-01'},body:{...DEFAULT_TEXT_DESIGNS.body,font:'mandali',size:21}};
  const input={slug:'designed-story-regression',headline:'Designed story',body:'## Section\n**Bold** and *italic*',categoryId:current.categories[0].id,authorId:current.authors[0].id,typography};
  const createdResponse=await articles.POST(request('POST','/api/articles',input,owner));assert.equal(createdResponse.status,201);const created=(await createdResponse.json()).article;
  assert.deepEqual(created.typography,typography);

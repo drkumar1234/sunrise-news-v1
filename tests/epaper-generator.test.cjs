@@ -60,3 +60,10 @@ test('styled PDF embeds the selected font, keeps source text metadata and report
   const {decodePDFRawStream}=require('pdf-lib');const doc=await PDFDocument.load(result.bytes);const page=doc.getPages()[0];let content='';const streams=page.node.Contents();for(let i=0;i<streams.size();i++)content+=Buffer.from(decodePDFRawStream(doc.context.lookup(streams.get(i))).decode()).toString('utf8');assert.match(content,/ActualText/);assert.match(content,/0\.070588/);assert.match(content,/0\.22/);
   const fontNames=page.node.Resources().get(PDFName.of('Font')).keys().map(key=>page.node.Resources().get(PDFName.of('Font')).lookup(key).get(PDFName.of('BaseFont')).toString()).join(' ');assert.match(fontNames,/Serif/i);
 });
+
+test('E-Paper retains a single shape behind headline and summary with all text intact',async()=>{
+ const assets={logo:new Uint8Array(await readFile('public/brand/epaper-masthead.jpg')),bodyFont:new Uint8Array(await readFile('public/fonts/story/noto-sans.ttf')),headingFont:new Uint8Array(await readFile('public/fonts/story/ramabhadra.ttf')),images:{},shapes:{'shape-02':new Uint8Array(await readFile('public/shapes/story-02.jpg')),'shape-01':new Uint8Array(await readFile('public/shapes/story-01.jpg'))}};
+ const stories=Array.from({length:10},(_,i)=>({id:String(i),title:'Shaped headline '+i,summary:'Shaped summary '+i,body:'Complete body '+i,author:'Reporter',category:'News',location:'',image:'',imageCaption:'',typography:{headline:{...DEFAULT_TEXT_DESIGNS.headline,shape:'shape-02',color:'#ffffff'},summary:{...DEFAULT_TEXT_DESIGNS.summary,shape:'shape-01'}}}));
+ const result=await createEpaperPdf(stories,'2026-12-04','en',assets);const {extractText}=await import('unpdf');const text=(await extractText(new Uint8Array(result.bytes),{mergePages:true})).text.replace(/\s/g,'');for(let i=0;i<10;i++){assert.ok(text.includes('Shapedheadline'+i));assert.ok(text.includes('Shapedsummary'+i));assert.ok(text.includes('Completebody'+i));}
+ assert.ok(result.warnings.some(w=>w.includes('Shape backgrounds')));await assert.rejects(()=>createEpaperPdf(stories,'2026-12-04','en',{...assets,shapes:{}}),/selected shape/);
+});

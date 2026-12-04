@@ -22,7 +22,7 @@ export async function createEditionInWorker(stories: EpaperStory[], date: string
       else if (data.type === 'error') finish(new Error(data.message));
       else if (data.type === 'complete') finish(undefined, { bytes: data.bytes, pages: data.pages, warnings: data.warnings || [] });
     };
-    const resources = [assets.logo, assets.bodyFont, assets.headingFont, ...Object.values(assets.images), ...Object.values(assets.fonts || {})];
+    const resources = [assets.logo, assets.bodyFont, assets.headingFont, ...Object.values(assets.images), ...Object.values(assets.fonts || {}), ...Object.values(assets.shapes || {})];
     const transfer = Array.from(new Set(resources.map(bytes => bytes.buffer))).filter((buffer): buffer is ArrayBuffer => buffer instanceof ArrayBuffer);
     try { worker.postMessage({ stories, date, language, assets }, transfer); }
     catch { finish(new Error('The E-Paper assets could not be transferred safely. Please retry.')); }
