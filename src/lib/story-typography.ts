@@ -1,3 +1,4 @@
+import { getStoryShape, storyShapeStyle, type StoryShapeId } from './story-shapes';
 import { SUPPLIED_TELUGU_FONTS } from './supplied-telugu-fonts';
 import type { CSSProperties } from 'react';
 export const STORY_FONTS = [
@@ -12,7 +13,7 @@ export const STORY_FONTS = [
  ...SUPPLIED_TELUGU_FONTS,
 ] as const;
 export type StoryFont = typeof STORY_FONTS[number]['id'];
-export type TextDesign = {font:StoryFont;size:number;weight:400|500|600|700|800|900;italic:boolean;underline:boolean;color:string;align:'left'|'center'|'right'|'justify';lineHeight:number;letterSpacing:number};
+export type TextDesign = {font:StoryFont;size:number;weight:400|500|600|700|800|900;italic:boolean;underline:boolean;color:string;align:'left'|'center'|'right'|'justify';lineHeight:number;letterSpacing:number;shape?:StoryShapeId};
 export type StoryTypography = Partial<Record<'headline'|'summary'|'body',TextDesign>>;
 export const DEFAULT_TEXT_DESIGNS:Record<'headline'|'summary'|'body',TextDesign>={
  headline:{font:'noto-sans',size:42,weight:800,italic:false,underline:false,color:'#0f172a',align:'left',lineHeight:1.45,letterSpacing:0},
@@ -25,14 +26,15 @@ export function parseStoryTypography(value:unknown):StoryTypography {
  for(const [section,raw] of Object.entries(value)){
   if(!['headline','summary','body'].includes(section)||!raw||typeof raw!=='object'||Array.isArray(raw))throw new Error('Invalid typography section.');
   const style=raw as Record<string,unknown>,fields=Object.keys(DEFAULT_TEXT_DESIGNS.body);
-  if(Object.keys(style).some(key=>!fields.includes(key))||fields.some(key=>!(key in style)))throw new Error('Invalid typography fields.');
+  if(Object.keys(style).some(key=>![...fields,'shape'].includes(key))||fields.some(key=>!(key in style)))throw new Error('Invalid typography fields.');
   if(!STORY_FONTS.some(font=>font.id===style.font)||![400,500,600,700,800,900].includes(style.weight as number)||!['left','center','right','justify'].includes(style.align as string)||typeof style.italic!=='boolean'||typeof style.underline!=='boolean'||typeof style.color!=='string'||!/^#[0-9a-f]{6}$/i.test(style.color))throw new Error('Choose supported text styles.');
   for(const [key,min,max]of [['size',12,96],['lineHeight',1.1,2.6],['letterSpacing',-1,4]] as const){if(typeof style[key]!=='number'||!Number.isFinite(style[key])||(style[key] as number)<min||(style[key] as number)>max)throw new Error('Text size or spacing is outside the supported range.');}
+  if(style.shape!==undefined&&(section==='body'||!getStoryShape(style.shape)))throw new Error('Choose one supported shape for the headline or summary.');
   result[section as keyof StoryTypography]={...style} as TextDesign;
  }
  return result;
 }
 export function storyTextStyle(design?:TextDesign,readerScale=1):CSSProperties {
  if(!design)return {};
- return {fontFamily:'"'+(STORY_FONTS.find(font=>font.id===design.font)||STORY_FONTS[0]).family+'", "Noto Sans Telugu", sans-serif',fontSize:design.size*readerScale+'px',fontWeight:design.weight,fontStyle:design.italic?'italic':'normal',textDecoration:design.underline?'underline':'none',color:design.color,textAlign:design.align,lineHeight:design.lineHeight,letterSpacing:design.letterSpacing+'px',whiteSpace:'pre-wrap',overflowWrap:'anywhere'};
+ return {...storyShapeStyle(design.shape),fontFamily:'"'+(STORY_FONTS.find(font=>font.id===design.font)||STORY_FONTS[0]).family+'", "Noto Sans Telugu", sans-serif',fontSize:design.size*readerScale+'px',fontWeight:design.weight,fontStyle:design.italic?'italic':'normal',textDecoration:design.underline?'underline':'none',color:design.color,textAlign:design.align,lineHeight:design.lineHeight,letterSpacing:design.letterSpacing+'px',whiteSpace:'pre-wrap',overflowWrap:'anywhere'};
 }

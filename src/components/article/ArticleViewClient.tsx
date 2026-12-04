@@ -142,11 +142,11 @@ export function ArticleViewClient({
 
         {/* Main Headline */}
         <h1 style={{...(isTelugu ? headlineCSS(article.headlineTeStyle) : {}),...storyTextStyle(article.typography?.headline)}} className="text-3xl md:text-5xl font-black text-slate-950 leading-tight tracking-tight mb-4">
-          <span style={isTelugu ? headlineHighlightCSS(article.headlineTeStyle) : undefined}>{headline}</span>
+          <span style={isTelugu && !article.typography?.headline?.shape ? headlineHighlightCSS(article.headlineTeStyle) : undefined}>{headline}</span>
         </h1>
 
         {/* Summary / Subheadline */}
-        {summary && summary.trim() !== (isTelugu && article.bodyTe ? article.bodyTe : article.body).trim() && (
+        {summary && (article.typography?.summary?.shape || summary.trim() !== (isTelugu && article.bodyTe ? article.bodyTe : article.body).trim()) && (
           <p style={storyTextStyle(article.typography?.summary)} className="text-lg md:text-xl text-slate-600 leading-relaxed font-serif mb-6">
             {summary}
           </p>

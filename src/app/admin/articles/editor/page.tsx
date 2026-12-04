@@ -662,13 +662,13 @@ function ArticleEditorContent() {
             )}
           </div>
 
-          <StoryDesignControls value={typography} onChange={setTypography}/>
+          <StoryDesignControls value={typography} onChange={setTypography} preview={{headline:language==='te'?headlineTe||headline:headline||headlineTe,summary:language==='te'?summaryTe||summary:summary||summaryTe}}/>
 
           {previewMode && <section aria-label="Story design preview" className="bg-white border rounded-xl p-6" lang={language}>
             <h2 className="text-xs font-bold text-slate-500 uppercase mb-5">Published text preview</h2>
             <div data-testid="story-design-preview">
-              <h1 className="text-4xl font-black mb-4 whitespace-pre-wrap" style={{...(language === 'te' ? headlineCSS(headlineTeStyle) : {}),...storyTextStyle(typography.headline)}}><span style={language === 'te' ? headlineHighlightCSS(headlineTeStyle) : undefined}>{language === 'te' ? headlineTe || headline : headline || headlineTe}</span></h1>
-              {(language === 'te' ? summaryTe || summary : summary || summaryTe).trim() !== (language === 'te' ? bodyTe || body || summaryTe || summary : body || bodyTe || summary || summaryTe).trim() && <p className="mb-5" style={storyTextStyle(typography.summary)}>{language === 'te' ? summaryTe || summary : summary || summaryTe}</p>}
+              <h1 className="text-4xl font-black mb-4 whitespace-pre-wrap" style={{...(language === 'te' ? headlineCSS(headlineTeStyle) : {}),...storyTextStyle(typography.headline)}}><span style={language === 'te' && !typography.headline?.shape ? headlineHighlightCSS(headlineTeStyle) : undefined}>{language === 'te' ? headlineTe || headline : headline || headlineTe}</span></h1>
+              {(language === 'te' ? summaryTe || summary : summary || summaryTe).trim() && (typography.summary?.shape || (language === 'te' ? summaryTe || summary : summary || summaryTe).trim() !== (language === 'te' ? bodyTe || body || summaryTe || summary : body || bodyTe || summary || summaryTe).trim()) && <p className="mb-5" style={storyTextStyle(typography.summary)}>{language === 'te' ? summaryTe || summary : summary || summaryTe}</p>}
               <StoryBodyText text={language === 'te' ? bodyTe || body || summaryTe || summary : body || bodyTe || summary || summaryTe} design={typography.body}/>
             </div>
           </section>}

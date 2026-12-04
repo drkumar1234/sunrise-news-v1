@@ -1,4 +1,5 @@
 'use client';
+import { getStoryShape, storyShapeSource } from '@/lib/story-shapes';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { adminRequest } from '@/lib/admin-client';
@@ -31,7 +32,7 @@ export function EpaperGenerator({items}:{items:EpaperCandidate[]}){
       const {stories}=await adminRequest<{stories:EpaperStory[]}>('/api/admin/epaper-generator',{method:'POST',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({ids:selected,date,language})});
       setProgress('Loading masthead and selected fonts…');
       const [logo,bodyFont,headingFont]=await Promise.all([editionAssetBytes('/brand/epaper-masthead.jpg',signal),editionAssetBytes('/fonts/story/noto-sans.ttf',signal,8*1024*1024),editionAssetBytes('/fonts/story/ramabhadra.ttf',signal,8*1024*1024)]);
-      const assets:EpaperAssets={logo,bodyFont,headingFont,images:{},fonts:{}};const missing:string[]=[];
+      const assets:EpaperAssets={logo,bodyFont,headingFont,images:{},fonts:{},shapes:{}};const missing:string[]=[];
       let fontBytes=bodyFont.length+headingFont.length;
       for(const id of editionFontIds(stories)){
         if(id==='noto-sans'||id==='ramabhadra')continue;
@@ -40,6 +41,8 @@ export function EpaperGenerator({items}:{items:EpaperCandidate[]}){
         const data=await editionAssetBytes(path,signal,8*1024*1024);fontBytes+=data.length;
         if(fontBytes>24*1024*1024)throw new Error('This edition uses too many large fonts. Choose fewer font families.');assets.fonts![id]=data;
       }
+      const shapeIds=new Set(stories.flatMap(story=>[story.typography?.headline?.shape,story.typography?.summary?.shape]).filter(id=>!!getStoryShape(id)));
+      for(const id of Array.from(shapeIds)){const shape=getStoryShape(id)!;assets.shapes![shape.id]=await editionAssetBytes(storyShapeSource(shape.id)!,signal,256*1024);}
       let photoBytes=0;const concurrency=window.matchMedia('(max-width: 767px)').matches?1:2;
       for(let start=0;start<stories.length;start+=concurrency){
         signal.throwIfAborted();setProgress(`Loading story photos ${Math.min(start+concurrency,stories.length)} / ${stories.length}…`);

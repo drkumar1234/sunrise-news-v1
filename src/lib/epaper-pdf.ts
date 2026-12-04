@@ -1,3 +1,4 @@
+import { getStoryShape, type StoryShapeId } from './story-shapes';
 import { PDFDocument, PDFOperator, PDFOperatorNames, PDFName, PDFNumber, PDFHexString, rgb, PrintScaling, beginText, endText, setFontAndSize, setTextMatrix, showText, setFillingRgbColor, setStrokingRgbColor, pushGraphicsState, popGraphicsState, setLineWidth, setTextRenderingMode, TextRenderingMode, type PDFPage, type PDFFont } from 'pdf-lib';
 import * as fontkit from 'fontkit';
 import type { Font } from 'fontkit';
@@ -6,10 +7,10 @@ import { STORY_FONTS, type TextDesign } from './story-typography';
 import { validHeadlineStyle } from './headline-style';
 import { editionBodyBlocks, editionInlineRuns, type EditionRun } from './epaper-rich-text';
 
-export interface EpaperAssets { logo:Uint8Array; bodyFont:Uint8Array; headingFont:Uint8Array; images:Record<string,Uint8Array>; fonts?:Record<string,Uint8Array>; }
+export interface EpaperAssets { logo:Uint8Array; bodyFont:Uint8Array; headingFont:Uint8Array; images:Record<string,Uint8Array>; fonts?:Record<string,Uint8Array>; shapes?:Record<string,Uint8Array>; }
 type Face={pdf:PDFFont;font:Font};
 type Color=[number,number,number];
-type Style={font:string;size:number;lineHeight:number;color:Color;weight:number;italic:boolean;underline:boolean;strike:boolean;letterSpacing:number;align:'left'|'center'|'right'|'justify';highlight?:Color;effect?:'none'|'shadow'|'outline'|'glow'};
+type Style={font:string;size:number;lineHeight:number;color:Color;weight:number;italic:boolean;underline:boolean;strike:boolean;letterSpacing:number;align:'left'|'center'|'right'|'justify';highlight?:Color;shape?:StoryShapeId;effect?:'none'|'shadow'|'outline'|'glow'};
 const color=(value:string):Color=>[parseInt(value.slice(1,3),16)/255,parseInt(value.slice(3,5),16)/255,parseInt(value.slice(5,7),16)/255];
 const baseStyle=(font:string,size:number,lineHeight:number):Style=>({font,size,lineHeight,color:[.1,.12,.15],weight:400,italic:false,underline:false,strike:false,letterSpacing:0,align:'left'});
 /** Editor font sizes are scaled uniformly for newspaper columns; relative design is retained. */
@@ -27,6 +28,8 @@ export async function createEpaperPdf(stories:EpaperStory[],date:string,language
   const margin=30,gap=18,columns=4,columnWidth=(width-2*margin-(columns-1)*gap)/columns,baselineBottom=38;
   const dateLabel=new Date(date+'T12:00:00Z').toLocaleDateString(language==='te'?'te-IN':'en-IN',{day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Kolkata'});
   const embedImage=async(bytes:Uint8Array)=>bytes[0]===0xff&&bytes[1]===0xd8?document.embedJpg(bytes):document.embedPng(bytes);
+  const shapeImages=new Map<string,Awaited<ReturnType<typeof embedImage>>>();
+  for(const story of stories)for(const section of ['headline','summary'] as const){const shape=getStoryShape(story.typography?.[section]?.shape);if(shape&&!shapeImages.has(shape.id)){const bytes=assets.shapes?.[shape.id];if(!bytes)throw new Error('A selected shape could not be loaded. Please retry.');shapeImages.set(shape.id,await embedImage(bytes));}}
   const logo=await embedImage(assets.logo),resources=new Map<PDFPage,Map<PDFFont,PDFName>>();
   function face(style:Style){return faces.get(style.font)||body;}
   function glyphWidth(text:string,style:Style){const shaped=face(style).font.layout(text);return shaped.positions.reduce((sum,p)=>sum+p.xAdvance,0)*style.size/face(style).font.unitsPerEm+shaped.positions.filter(p=>p.xAdvance>0).length*style.letterSpacing;}
@@ -45,7 +48,7 @@ export async function createEpaperPdf(stories:EpaperStory[],date:string,language
     const legacy=section==='headline'&&validHeadlineStyle(story.headlineTeStyle)?story.headlineTeStyle:undefined;
     if(legacy){const font=STORY_FONTS.find(item=>item.name===legacy.fontFamily);if(!font)warnings.add('A legacy headline font is unavailable in the PDF; Noto Sans Telugu was used.');style={...style,font:font?.id||'noto-sans',size:legacy.fontSize*EDITION_DESIGN_SCALE,lineHeight:legacy.fontSize*EDITION_DESIGN_SCALE*1.45,color:color(legacy.color),weight:legacy.bold?800:400,italic:legacy.italic,underline:!!legacy.underline,strike:!!legacy.strike,letterSpacing:(legacy.letterSpacing||0)*EDITION_DESIGN_SCALE,highlight:legacy.highlightColor&&legacy.highlightColor!=='transparent'?color(legacy.highlightColor):undefined,effect:legacy.effect};}
     const design:TextDesign|undefined=story.typography?.[section];
-    if(design)style={...style,font:design.font,size:design.size*EDITION_DESIGN_SCALE,lineHeight:design.size*EDITION_DESIGN_SCALE*design.lineHeight,color:color(design.color),weight:design.weight,italic:design.italic,underline:design.underline,letterSpacing:design.letterSpacing*EDITION_DESIGN_SCALE,align:design.align};
+    if(design)style={...style,font:design.font,size:design.size*EDITION_DESIGN_SCALE,lineHeight:design.size*EDITION_DESIGN_SCALE*design.lineHeight,color:color(design.color),weight:design.weight,italic:design.italic,underline:design.underline,letterSpacing:design.letterSpacing*EDITION_DESIGN_SCALE,align:design.align,shape:section==='body'?undefined:design.shape};
     if(style.weight>400||style.italic)warnings.add('Font weight and italic emphasis may be synthesized in the vector PDF. Review the preview before printing.');
     if(style.effect==='glow')warnings.add('Headline glow is not available in vector PDF export; the saved font, color and other styles are retained.');
     return style;
@@ -78,11 +81,11 @@ export async function createEpaperPdf(stories:EpaperStory[],date:string,language
   }
   const nextColumn=()=>{col++;if(col===columns)newPage();else y=columnTop;};
   const ensure=(space:number)=>{if(y-space<baselineBottom)nextColumn();};
-  function write(runs:EditionRun[],style:Style,indent=0){
-    const content=wrap(runs,style,columnWidth-indent);
+  function write(runs:EditionRun[],style:Style,indent=0,rightIndent=0){
+    const content=wrap(runs,style,columnWidth-indent-rightIndent);
     for(let index=0;index<content.length;index++){
       const line=content[index];ensure(style.lineHeight);
-      const measured=lineWidth(line,style),available=columnWidth-indent,spaces=line.reduce((sum,run)=>sum+(run.text.match(/ /g)||[]).length,0);
+      const measured=lineWidth(line,style),available=columnWidth-indent-rightIndent,spaces=line.reduce((sum,run)=>sum+(run.text.match(/ /g)||[]).length,0);
       const extra=style.align==='justify'&&index<content.length-1&&spaces?(available-measured)/spaces:0;
       let x=margin+col*(columnWidth+gap)+indent+(style.align==='center'?(available-measured)/2:style.align==='right'?available-measured:0);const baseline=y-style.size;
       if(style.highlight)page.drawRectangle({x,y:baseline-style.size*.15,width:measured,height:style.size*1.25,color:rgb(...style.highlight)});
@@ -95,19 +98,28 @@ export async function createEpaperPdf(stories:EpaperStory[],date:string,language
       }y-=style.lineHeight;
     }
   }
+  function writeSection(runs:EditionRun[],style:Style){
+    const shape=getStoryShape(style.shape);if(!shape){write(runs,style);return;}
+    const image=shapeImages.get(shape.id)!;const inset=columnWidth*shape.inset,innerWidth=columnWidth-2*inset,maximum=columnTop-baselineBottom;
+    let fitted={...style,highlight:undefined},padding=style.size*.75,height=wrap(runs,fitted,innerWidth).length*fitted.lineHeight+2*padding;
+    for(let attempt=0;height>maximum&&attempt<40;attempt++){fitted={...fitted,size:fitted.size*.9,lineHeight:fitted.lineHeight*.9,letterSpacing:fitted.letterSpacing*.9};padding=fitted.size*.75;height=wrap(runs,fitted,innerWidth).length*fitted.lineHeight+2*padding;}
+    if(height>maximum)throw new Error('The shaped text is too long to fit. Shorten the headline or summary.');
+    ensure(height);page.drawImage(image,{x:margin+col*(columnWidth+gap),y:y-height,width:columnWidth,height});y-=padding;write(runs,fitted,inset,inset);y-=padding;
+    if(image.width/(columnWidth*EPAPER_SHEET.userUnit/72)<300)warnings.add('Shape backgrounds use the supplied image resolution. Text remains vector-sharp.');
+  }
   newPage();
   for(let index=0;index<stories.length;index++){
     const story=stories[index],titleStyle=styleFor(story,'headline'),summaryStyle=styleFor(story,'summary'),bodyStyle=styleFor(story,'body');
     const titleLines=wrap([{text:story.title}],titleStyle);ensure(Math.min(columnTop-baselineBottom,titleLines.length*titleStyle.lineHeight+(assets.images[story.id]?220:100)));
     write([{text:story.category+(story.location?' • '+story.location:'')}],{...baseStyle('noto-sans',8,13),color:[.65,.12,.08]});
-    y-=4;write([{text:story.title}],titleStyle);y-=5;write([{text:'By '+story.author}],baseStyle('noto-sans',7.5,11));y-=7;
+    y-=4;writeSection([{text:story.title}],titleStyle);y-=5;write([{text:'By '+story.author}],baseStyle('noto-sans',7.5,11));y-=7;
     if(assets.images[story.id]){
       const image=await embedImage(assets.images[story.id]);const photoHeight=Math.min(130,columnWidth*image.height/image.width),photoWidth=photoHeight*image.width/image.height;
       const dpi=image.width/(photoWidth*EPAPER_SHEET.userUnit/72);if(dpi<300)warnings.add('Some story photos are below 300 DPI at the selected physical print size. Text remains vector-sharp; photos retain available source detail.');
       ensure(photoHeight+18);page.drawImage(image,{x:margin+col*(columnWidth+gap)+(columnWidth-photoWidth)/2,y:y-photoHeight,width:photoWidth,height:photoHeight});y-=photoHeight+7;
       if(story.imageCaption){write([{text:story.imageCaption}],baseStyle('noto-sans',7,10));y-=5;}
     }
-    if(story.summary.trim()&&story.summary.trim()!==story.body.trim()){write(editionInlineRuns(story.summary),summaryStyle);y-=7;}
+    if(story.summary.trim()&&(story.typography?.summary?.shape||story.summary.trim()!==story.body.trim())){writeSection(editionInlineRuns(story.summary),summaryStyle);y-=7;}
     for(const block of editionBodyBlocks(story.body)){
       const style=block.kind==='heading'?{...bodyStyle,font:bodyStyle.font,size:bodyStyle.size*1.2,lineHeight:bodyStyle.lineHeight*1.2,weight:700}:bodyStyle;
       if(block.kind==='heading')ensure(style.lineHeight*3);
