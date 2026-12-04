@@ -43,17 +43,22 @@ const request = (method = 'GET', pathname = '/api/articles', data, cookie, suppl
 });
 const signedCookie = async () => `${auth.SESSION_COOKIE}=${await auth.createSession()}`;
 
-test('E-Paper generation requires a same-origin newsroom session and 10–15 published stories', async () => {
+test('E-Paper generation requires a same-origin newsroom session and 10–60 published stories', async () => {
   const cookie=await signedCookie();
-  const records=(await db.getAllData()).articles.slice(0,10);
-  for(const record of records)await db.updateArticle(record.id,{status:'published',internalNotes:'PRIVATE EPAPER NOTE'},{id:'site-owner',name:'Owner',role:'super_admin'});
+  const initialDatabase=await db.getAllData();
+  await storage.mutateJSON('sunrise-cms','database-v1',()=>structuredClone(initialDatabase),current=>{
+    const template=current.articles[0];
+    for(let index=0;index<60;index++)current.articles.push({...template,id:'epaper-selection-'+index,slug:'epaper-selection-'+index,status:'published',internalNotes:'PRIVATE EPAPER NOTE'});
+  });
+  const records=(await db.getAllData()).articles.filter(record=>record.id.startsWith('epaper-selection-'));
   const input={ids:records.map(record=>record.id),date:'2026-12-03',language:'te'};
   assert.equal((await epaperGenerator.POST(request('POST','/api/admin/epaper-generator',input))).status,401);
   assert.equal((await epaperGenerator.POST(request('POST','/api/admin/epaper-generator',input,cookie,'https://other.example'))).status,403);
   assert.equal((await epaperGenerator.POST(request('POST','/api/admin/epaper-generator',{...input,ids:input.ids.slice(0,9)},cookie))).status,400);
+  assert.equal((await epaperGenerator.POST(request('POST','/api/admin/epaper-generator',{...input,ids:[...input.ids,'sixty-first']},cookie))).status,400);
   assert.equal((await epaperGenerator.POST(request('POST','/api/admin/epaper-generator',{...input,date:'2026-02-30'},cookie))).status,400);
   const response=await epaperGenerator.POST(request('POST','/api/admin/epaper-generator',input,cookie));
-  assert.equal(response.status,200);const payload=await response.json();assert.equal(payload.stories.length,10);
+  assert.equal(response.status,200);const payload=await response.json();assert.equal(payload.stories.length,60);
   assert.equal(payload.sheet.widthCm,320);assert.equal(payload.sheet.heightCm,530);assert.equal(payload.sheet.dpi,300);
   assert.deepEqual(payload.stories.map(story=>story.id),input.ids);assert.ok(!JSON.stringify(payload).includes('PRIVATE EPAPER NOTE'));
   await db.updateArticle(records[0].id,{status:'draft'},{id:'site-owner',name:'Owner',role:'super_admin'});

@@ -26,7 +26,7 @@ function fixture({ name = 'netlify', authenticated = true, backend = name, missi
     if (path === '/admin/login') return new Response('Newsroom sign in <a href="/admin/forgot-password">Forgot password?</a>');
     if (path === '/admin/forgot-password') return new Response('Reset owner password ' + (missingFeature ? '' : 'Send Recovery Code'));
     if (path === '/admin') return new Response(missingFeature ? 'Old dashboard' : '<a href="/admin/epapers/generate">Generate E-Paper</a>');
-    if (path === '/admin/epapers/generate') return new Response('Select 10–15 published stories Generate E-Paper PDF');
+    if (path === '/admin/epapers/generate') return new Response('Select 10–60 published stories Generate E-Paper PDF');
     if (path === '/brand/epaper-masthead.jpg') return new Response(new Uint8Array([255, 216, 255, 217]));
     return new Response('Not found', { status: 404 });
   };
