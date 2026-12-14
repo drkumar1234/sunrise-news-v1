@@ -293,20 +293,27 @@ function ArticleEditorContent() {
 
   // Visual formatting toolbar insertion
   const handleGalleryUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    if (file.size > 4 * 1024 * 1024) { setErrorMessage('Choose an image smaller than 4 MB.'); return; }
-    if (galleryImages.length >= 30) { setErrorMessage('A gallery can contain up to 30 images.'); return; }
+    const files = Array.from(event.target.files || []);
+    if (!files.length) return;
+    if (files.some(file => file.size > 4 * 1024 * 1024)) { setErrorMessage('Each image must be smaller than 4 MB.'); event.target.value = ''; return; }
+    if (galleryImages.length + files.length > 30) { setErrorMessage('A gallery can contain up to 30 images.'); event.target.value = ''; return; }
     setUploadingGallery(true);
     setErrorMessage('');
     try {
-      const data = new FormData();
-      data.append('file', file);
-      const result = await adminRequest('/api/admin/upload-doc', { method: 'POST', body: data });
-      if (!result.imageUrl) throw new Error('The file did not contain a supported image.');
-      setGalleryImages(images => [...images, { url: result.imageUrl, caption: '', credit: 'Sunrise News' }]);
-    } catch (error) { setErrorMessage(error instanceof Error ? error.message : 'Unable to upload gallery image.'); }
-    finally { setUploadingGallery(false); event.target.value = ''; }
+      const uploaded = await Promise.all(files.map(async file => {
+        const data = new FormData();
+        data.append('file', file);
+        const result = await adminRequest('/api/admin/upload-doc', { method: 'POST', body: data });
+        if (!result.imageUrl) throw new Error(`Unable to upload ${file.name}.`);
+        return { url: result.imageUrl, caption: '', credit: 'Sunrise News' };
+      }));
+      setGalleryImages(images => [...images, ...uploaded]);
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Unable to upload gallery images.');
+    } finally {
+      setUploadingGallery(false);
+      event.target.value = '';
+    }
   };
 
   const insertFormat = (tag: 'h2' | 'h3' | 'bold' | 'italic' | 'quote' | 'bullet' | 'telugu-date', isTe: boolean = false) => {
@@ -1122,7 +1129,7 @@ function ArticleEditorContent() {
               <input aria-label={`Gallery image ${index + 1} credit`} placeholder="Photo credit" value={image.credit} onChange={e => setGalleryImages(images => images.map((item, i) => i === index ? { ...item, credit: e.target.value } : item))} className="w-full border rounded-lg p-2" />
               <button type="button" className="text-red-700" onClick={() => setGalleryImages(images => images.filter((_, i) => i !== index))}>Remove image from story</button>
             </div>)}
-            <label className="block cursor-pointer bg-slate-100 p-3 rounded-lg text-center font-semibold">{uploadingGallery ? 'Uploading…' : 'Add gallery image'}<input type="file" className="hidden" accept="image/jpeg,image/png,image/webp" disabled={uploadingGallery || galleryImages.length >= 30} onChange={handleGalleryUpload} /></label>
+            <label className="block cursor-pointer bg-slate-100 p-3 rounded-lg text-center font-semibold">{uploadingGallery ? 'Uploading…' : 'Add gallery image'}<input type="file" className="hidden" accept="image/jpeg,image/png,image/webp" multiple disabled={uploadingGallery || galleryImages.length >= 30} onChange={handleGalleryUpload} /></label>
           </div>
           <div className="bg-white p-5 rounded-xl border border-slate-200 space-y-3 text-xs">
             <h3 className="font-bold uppercase">Search preview</h3>
