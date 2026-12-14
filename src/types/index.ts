@@ -107,6 +107,7 @@ export interface Article {
   language: Language;
   status: ArticleStatus;
   featuredImage: string;
+  photoLayout?: 'classic' | 'magazine' | 'grid' | 'minimal' | 'collage';
   imageCaption: string;
   imageCredit: string;
   publishedAt: string;
