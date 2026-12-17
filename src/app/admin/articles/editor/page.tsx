@@ -14,6 +14,8 @@ import { adminRequest } from '@/lib/admin-client';
 import { storyTextStyle, type StoryTypography } from '@/lib/story-typography';
 import { StoryDesignControls } from '@/components/article/StoryDesignControls';
 import { StoryBodyText } from '@/components/article/StoryBodyText';
+import { FixedPhotoFrame } from '@/components/article/FixedPhotoFrame';
+import { PHOTO_LAYOUTS, fixedPhotoCount, type PhotoLayout } from '@/lib/photo-layout';
 import { slugifyHeadline } from '@/lib/article-slug';
 
 import { DEFAULT_HEADLINE_STYLE, headlineCSS, headlineHighlightCSS, type HeadlineStyle } from '@/lib/headline-style';
@@ -52,7 +54,7 @@ function ArticleEditorContent() {
 
   // Photo Upload State
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
-  const [photoLayout, setPhotoLayout] = useState<'classic' | 'magazine' | 'grid' | 'minimal' | 'collage'>('magazine');
+  const [photoLayout, setPhotoLayout] = useState<PhotoLayout>('magazine');
 
   // Form State
   const [typography, setTypography] = useState<StoryTypography>({});
@@ -87,6 +89,8 @@ function ArticleEditorContent() {
   const [isEditorPick, setIsEditorPick] = useState(false);
   const [isTrending, setIsTrending] = useState(false);
   const [galleryImages, setGalleryImages] = useState<NonNullable<Article['galleryImages']>>([]);
+  const frameSlots = fixedPhotoCount(photoLayout);
+  const framePhotos = [{ url: featuredImage, caption: imageCaption, credit: imageCredit }, ...galleryImages].filter(photo => photo.url);
   const [uploadingGallery, setUploadingGallery] = useState(false);
   const [canonicalUrl, setCanonicalUrl] = useState('');
 
@@ -675,10 +679,13 @@ function ArticleEditorContent() {
           <StoryDesignControls value={typography} onChange={setTypography} preview={{headline:language==='te'?headlineTe||headline:headline||headlineTe,summary:language==='te'?summaryTe||summary:summary||summaryTe}}/>
 
           {previewMode && <section aria-label="Story design preview" className="bg-white border rounded-xl p-6" lang={language}>
-            <h2 className="text-xs font-bold text-slate-500 uppercase mb-5">Published text preview</h2>
+            <h2 className="text-xs font-bold text-slate-500 uppercase mb-5">Published story preview</h2>
             <div data-testid="story-design-preview">
               <h1 className="text-4xl font-black mb-4 whitespace-pre-wrap" style={{...(language === 'te' ? headlineCSS(headlineTeStyle) : {}),...storyTextStyle(typography.headline)}}><span style={language === 'te' && !typography.headline?.shape ? headlineHighlightCSS(headlineTeStyle) : undefined}>{language === 'te' ? headlineTe || headline : headline || headlineTe}</span></h1>
               {(language === 'te' ? summaryTe || summary : summary || summaryTe).trim() && (typography.summary?.shape || (language === 'te' ? summaryTe || summary : summary || summaryTe).trim() !== (language === 'te' ? bodyTe || body || summaryTe || summary : body || bodyTe || summary || summaryTe).trim()) && <p className="mb-5" style={storyTextStyle(typography.summary)}>{language === 'te' ? summaryTe || summary : summary || summaryTe}</p>}
+              {frameSlots > 0 && framePhotos.length > 0 && (
+                <div className="mb-5"><FixedPhotoFrame photos={framePhotos} slots={frameSlots} /></div>
+              )}
               <StoryBodyText text={language === 'te' ? bodyTe || body || summaryTe || summary : body || bodyTe || summary || summaryTe} design={typography.body}/>
             </div>
           </section>}
@@ -1103,21 +1110,32 @@ function ArticleEditorContent() {
             </div>
           </div>
 
-          {/* Five selectable photo-frame layouts */}
+          {/* Selectable photo-frame layouts */}
           <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
-            <div className="flex items-center justify-between border-b pb-2"><h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">News Photo Frames</h3><span className="text-[10px] text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded">5 layouts</span></div>
+            <h3 className="border-b pb-2 text-xs font-bold uppercase tracking-wider text-slate-900">News Photo Frames</h3>
             <p className="text-[11px] text-slate-500">Choose a frame for the photos in this news story.</p>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              {([{id:'classic',name:'Classic Frame',desc:'One featured photo'},{id:'magazine',name:'Magazine Collage',desc:'Large photo with side images'},{id:'grid',name:'Photo Grid',desc:'Balanced multi-photo grid'},{id:'minimal',name:'Minimal Frame',desc:'Clean white gallery'},{id:'collage',name:'Premium Collage',desc:'Mixed-size editorial layout'}] as const).map(layout => (
+              {PHOTO_LAYOUTS.map(layout => (
                 <button key={layout.id} type="button" onClick={() => setPhotoLayout(layout.id)} aria-pressed={photoLayout === layout.id} className={'rounded-xl border p-2 text-left ' + (photoLayout === layout.id ? 'border-orange-500 ring-2 ring-orange-100 bg-orange-50' : 'border-slate-200 hover:border-slate-400')}>
-                  <div className="h-20 rounded-md bg-slate-100 p-2 grid grid-cols-3 grid-rows-2 gap-1"><span className={'rounded-sm bg-slate-400 ' + (layout.id === 'classic' || layout.id === 'magazine' || layout.id === 'collage' ? 'col-span-2 row-span-2' : '')}></span><span className="rounded-sm bg-slate-300"></span><span className="rounded-sm bg-slate-300"></span><span className="rounded-sm bg-slate-300"></span><span className="rounded-sm bg-slate-300"></span></div>
+                  <div aria-hidden="true" className={`grid h-20 gap-1 rounded-md bg-slate-100 p-2 ${layout.slots === 1 ? 'grid-cols-1' : layout.slots <= 4 ? 'grid-cols-2' : 'grid-cols-3'}`}>
+                    {Array.from({ length: layout.slots }, (_, index) => (
+                      <span key={index} className={`rounded-sm ${index === 0 ? 'bg-slate-400' : 'bg-slate-300'} ${layout.slots === 3 && index === 0 ? 'row-span-2' : ''}`} />
+                    ))}
+                  </div>
                   <span className="mt-2 block text-[11px] font-bold text-slate-800">{layout.name}</span><span className="block text-[10px] text-slate-500">{layout.desc}</span>{photoLayout === layout.id && <span className="mt-1 inline-block text-[9px] font-bold text-orange-700">SELECTED</span>}
                 </button>
               ))}
             </div>
             <label className="cursor-pointer w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-bold border border-slate-300 flex items-center justify-center gap-2"><Camera className="w-4 h-4 text-brand-orange" /><span>{uploadingPhoto ? 'Uploading Photo...' : 'Upload Featured Photo'}</span><input type="file" accept="image/jpeg,image/png,image/webp" disabled={uploadingPhoto} onChange={handlePhotoUpload} className="hidden" /></label>
             <span className="text-[10px] text-slate-400 block text-center">JPG, PNG, WebP · Maximum 4 MB per photo</span>
-            {featuredImage && <div className="rounded-xl overflow-hidden border bg-slate-50 p-2"><div className={'grid gap-2 ' + (photoLayout === 'classic' ? 'grid-cols-1' : photoLayout === 'minimal' || photoLayout === 'grid' ? 'grid-cols-2' : 'grid-cols-3')}><img src={featuredImage} alt="Featured news photo preview" className={'w-full h-44 object-cover rounded-lg ' + (photoLayout === 'magazine' || photoLayout === 'collage' ? 'col-span-2 row-span-2' : '')} />{galleryImages.slice(0, photoLayout === 'classic' ? 0 : 5).map((image,index) => <img key={image.url + index} src={image.url} alt={image.caption || 'News gallery photo'} className="w-full h-20 object-cover rounded-lg" />)}</div><p className="text-[10px] text-slate-500 mt-2">Frame preview · {1 + galleryImages.length} uploaded photo(s)</p></div>}
+            {frameSlots ? (
+              <>
+                <FixedPhotoFrame photos={framePhotos} slots={frameSlots} />
+                {frameSlots > framePhotos.length && (
+                  <p className="text-xs text-slate-500">Add {frameSlots - framePhotos.length} more {frameSlots - framePhotos.length === 1 ? 'photo' : 'photos'} to fill this frame.</p>
+                )}
+              </>
+            ) : featuredImage && <div className="rounded-xl overflow-hidden border bg-slate-50 p-2"><div className={'grid gap-2 ' + (photoLayout === 'classic' ? 'grid-cols-1' : photoLayout === 'minimal' || photoLayout === 'grid' ? 'grid-cols-2' : 'grid-cols-3')}><img src={featuredImage} alt="Featured news photo preview" className={'w-full h-44 object-cover rounded-lg ' + (photoLayout === 'magazine' || photoLayout === 'collage' ? 'col-span-2 row-span-2' : '')} />{galleryImages.slice(0, photoLayout === 'classic' ? 0 : 5).map((image,index) => <img key={image.url + index} src={image.url} alt={image.caption || 'News gallery photo'} className="w-full h-20 object-cover rounded-lg" />)}</div><p className="text-[10px] text-slate-500 mt-2">Frame preview · {1 + galleryImages.length} uploaded photo(s)</p></div>}
             <div><label className="block text-xs font-semibold text-slate-600 mb-1">Photo Caption:</label><input type="text" value={imageCaption} onChange={e => setImageCaption(e.target.value)} placeholder="Descriptive caption..." className="w-full p-2 border rounded-lg text-xs" /></div>
             <div><label className="block text-xs font-semibold text-slate-600 mb-1">Photo Credit:</label><input type="text" value={imageCredit} onChange={e => setImageCredit(e.target.value)} placeholder="Photographer or agency..." className="w-full p-2 border rounded-lg text-xs" /></div>
           </div>

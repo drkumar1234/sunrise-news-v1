@@ -11,6 +11,8 @@ import {
 import { Article, Category, Author, AdPlacement, Language } from '@/types';
 import { ReaderTools } from '@/components/article/ReaderTools';
 import { ArticleBody } from '@/components/article/ArticleBody';
+import { FixedPhotoFrame } from '@/components/article/FixedPhotoFrame';
+import { fixedPhotoCount } from '@/lib/photo-layout';
 import { FactCheckVerdict } from '@/components/article/FactCheckVerdict';
 import { CorrectionsNotice } from '@/components/article/CorrectionsNotice';
 import { NewsCard } from '@/components/article/NewsCard';
@@ -45,6 +47,12 @@ export function ArticleViewClient({
   const [fontSize, setFontSize] = useState<'sm' | 'base' | 'lg' | 'xl'>('base');
 
   const headline = isTelugu && article.headlineTe ? article.headlineTe : article.headline;
+  const frameSlots = fixedPhotoCount(article.photoLayout);
+  const gallery = article.galleryImages ?? [];
+  const featuredPhoto = { url: article.featuredImage, caption: article.imageCaption, credit: article.imageCredit, alt: headline };
+  const framePhotos = [featuredPhoto, ...gallery].filter(photo => photo.url);
+  const hasPhotoFrame = frameSlots > 0 && framePhotos.length > 0;
+  const galleryPhotosInFrame = framePhotos.slice(0, frameSlots).filter(photo => photo !== featuredPhoto);
   const summary = isTelugu && article.summaryTe ? article.summaryTe : article.summary;
   const location = isTelugu && article.locationTe ? article.locationTe : article.location;
   const authorName = author ? (isTelugu && author.nameTe ? author.nameTe : author.name) : 'Staff Reporter';
@@ -189,7 +197,11 @@ export function ArticleViewClient({
       </header>
 
       {/* 3. FEATURED IMAGE WITH CAPTION & CREDIT */}
-      <figure className="max-w-5xl mb-8 rounded-xl overflow-hidden border border-slate-200 bg-slate-100 shadow-sm">
+      {hasPhotoFrame ? (
+        <div className="max-w-5xl mb-8">
+          <FixedPhotoFrame photos={framePhotos} slots={frameSlots} creditLabel={isTelugu ? 'ఫోటో సౌజన్యం:' : 'Credit:'} />
+        </div>
+      ) : <figure className="max-w-5xl mb-8 rounded-xl overflow-hidden border border-slate-200 bg-slate-100 shadow-sm">
         <img
           src={safeUrl(article.featuredImage, '/brand/sunrise-news-logo.jpg')}
           alt={headline}
@@ -205,7 +217,7 @@ export function ArticleViewClient({
             )}
           </figcaption>
         )}
-      </figure>
+      </figure>}
 
       {/* 4. MAIN ARTICLE CONTENT & SIDEBAR */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
@@ -239,7 +251,10 @@ export function ArticleViewClient({
           )}
 
           {/* Article Formatted Body */}
-          <ArticleBody article={article} lang={lang} fontSize={fontSize} />
+          <ArticleBody article={hasPhotoFrame ? {
+            ...article,
+            galleryImages: gallery.filter(photo => !galleryPhotosInFrame.some(framed => framed === photo)),
+          } : article} lang={lang} fontSize={fontSize} />
 
           {/* Tags Cloud */}
           {article.tags && article.tags.length > 0 && (

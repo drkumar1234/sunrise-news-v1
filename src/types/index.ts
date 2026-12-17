@@ -107,7 +107,7 @@ export interface Article {
   language: Language;
   status: ArticleStatus;
   featuredImage: string;
-  photoLayout?: 'classic' | 'magazine' | 'grid' | 'minimal' | 'collage';
+  photoLayout?: import('../lib/photo-layout').PhotoLayout;
   imageCaption: string;
   imageCredit: string;
   publishedAt: string;
