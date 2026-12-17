@@ -364,21 +364,24 @@ test('partial edits retain multimedia and explicit removals clear document and f
   const current = await db.getAllData();
   const input = {
     slug: 'preserve-media', headline: 'Preserved media', body: 'Story text', categoryId: current.categories[0].id, authorId: current.authors[0].id,
-    format: 'photo', galleryImages: [{ url: '/api/media/example-image.png', caption: 'Caption', credit: 'Photographer' }],
+    format: 'photo', photoLayout: 'magazine', galleryImages: [{ url: '/api/media/example-image.png', caption: 'Caption', credit: 'Photographer' }],
     mediaUrl: 'https://www.youtube.com/embed/example', attachedDocument: { name: 'release.pdf', url: '/api/media/example-document.pdf', size: '10 KB', type: 'pdf' },
     factCheck: { claim: 'Claim', claimTe: 'ప్రకటన', claimedBy: 'Source', verdict: 'Unproven', verdictTe: 'రుజువు కాలేదు', evidenceSummary: 'Evidence', evidenceSummaryTe: 'సాక్ష్యం', reviewDate: '2026-10-10' },
   };
   const result = await articles.POST(request('POST', '/api/articles', input, cookie));
   assert.equal(result.status, 201);
   const created = (await result.json()).article;
+  assert.equal(created.photoLayout, 'magazine');
   assert.equal((await article.PUT(request('PUT', '/api/articles/' + created.id, { headline: 'Edited headline' }, cookie), context(created.id))).status, 200);
   const updated = await db.getArticleById(created.id);
+  assert.equal(updated.photoLayout, 'magazine');
   assert.deepEqual(updated.galleryImages, input.galleryImages);
   assert.equal(updated.format, 'photo');
   assert.equal(updated.mediaUrl, input.mediaUrl);
   assert.deepEqual(updated.attachedDocument, input.attachedDocument);
-  assert.equal((await article.PUT(request('PUT', '/api/articles/' + created.id, { attachedDocument: null, factCheck: null }, cookie), context(created.id))).status, 200);
+  assert.equal((await article.PUT(request('PUT', '/api/articles/' + created.id, { attachedDocument: null, factCheck: null, photoLayout: 'grid' }, cookie), context(created.id))).status, 200);
   const removed = await db.getArticleById(created.id);
+  assert.equal(removed.photoLayout, 'grid');
   assert.equal(removed.attachedDocument, undefined);
   assert.equal(removed.factCheck, undefined);
   assert.deepEqual(removed.galleryImages, input.galleryImages);
@@ -390,6 +393,7 @@ test('input validation rejects executable URLs, unexpected identity fields, inva
   }
   assert.throws(() => validation.articleInput({ id: 'override' }, true), error => error.status === 400);
   assert.throws(() => validation.articleInput({ status: 'admin' }, true), error => error.status === 400);
+  assert.throws(() => validation.articleInput({ photoLayout: 'unsupported' }, true), error => error.status === 400);
   assert.throws(() => validation.articleInput({ isBreaking: 'true' }, true), error => error.status === 400);
   const huge = request('POST', '/api/settings', { text: 'x'.repeat(100) });
   await assert.rejects(validation.readJson(huge, 50), error => error.status === 413);
