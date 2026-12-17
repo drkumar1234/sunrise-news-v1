@@ -3,6 +3,7 @@ import { validHeadlineStyle } from './headline-style';
 import { ApiError } from './auth';
 import type { Article, Category, Tag, AdPlacement, EditorialSettings } from '@/types';
 import { slugifyHeadline } from './article-slug';
+import { PHOTO_LAYOUTS } from './photo-layout';
 
 type ObjectValue = Record<string, unknown>;
 export function object(value: unknown): ObjectValue {
@@ -77,7 +78,7 @@ export function articleInput(input: ObjectValue, partial = false): Partial<Artic
   for (const [key, max] of Object.entries(textFields)) if (key in input) output[key] = string(input[key], key, max, ['headline', 'categoryId', 'authorId', 'body'].includes(key));
   for (const key of boolFields) if (key in input) output[key] = boolean(input[key], key);
   for (const key of urlFields) if (key in input) output[key] = safeUrl(input[key], key);
-  if ('photoLayout' in input) output.photoLayout = choice(input.photoLayout, ['classic', 'magazine', 'grid', 'minimal', 'collage'], 'photo layout');
+  if ('photoLayout' in input) output.photoLayout = choice(input.photoLayout, PHOTO_LAYOUTS.map(layout => layout.id), 'photo layout');
   if ('typography' in input) { try { output.typography = parseStoryTypography(input.typography); } catch (error) { throw new ApiError(400, error instanceof Error ? error.message : 'Invalid typography.'); } }
   if ('headlineTeStyle' in input) {
     if (!validHeadlineStyle(input.headlineTeStyle)) throw new ApiError(400, 'Invalid Telugu headline style.');

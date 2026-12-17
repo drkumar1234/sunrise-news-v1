@@ -385,6 +385,12 @@ test('partial edits retain multimedia and explicit removals clear document and f
   assert.equal(removed.attachedDocument, undefined);
   assert.equal(removed.factCheck, undefined);
   assert.deepEqual(removed.galleryImages, input.galleryImages);
+
+  for (const photoLayout of ['single', 'pair', 'four']) {
+    const saved = await article.PUT(request('PUT', '/api/articles/' + created.id, { photoLayout }, cookie), context(created.id));
+    assert.equal(saved.status, 200);
+    assert.equal((await db.getArticleById(created.id)).photoLayout, photoLayout);
+  }
 });
 
 test('input validation rejects executable URLs, unexpected identity fields, invalid types and oversized bodies', async () => {
